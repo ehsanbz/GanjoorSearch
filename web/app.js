@@ -1,4 +1,4 @@
-import { prepare } from "./engine.js?v=5";
+import { prepare } from "./engine.js?v=6";
 
 const form = document.querySelector("#search");
 const status = document.querySelector("#status");
@@ -82,7 +82,7 @@ function start() {
   progress.removeAttribute("value");
   let active;
   try {
-    active = new Worker("./worker.js?v=8", { type: "module" });
+    active = new Worker("./worker.js?v=9", { type: "module" });
   } catch {
     worker = undefined;
     progress.hidden = true;

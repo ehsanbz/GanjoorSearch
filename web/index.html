@@ -6,7 +6,7 @@
   <meta name="description" content="جست‌وجوی متن، ردیف و قافیه در اشعار گنجور">
   <title>شعرجو | جست‌وجوی گنجور</title>
   <link rel="stylesheet" href="./style.css?v=3">
-  <script type="module" src="./app.js?v=8"></script>
+  <script type="module" src="./app.js?v=9"></script>
 </head>
 <body>
   <header class="masthead">
@@ -28,10 +28,13 @@
         <button id="submit" disabled>جست‌وجو</button>
       </div>
       <div class="filters">
+        <label><span>تطبیق واژه</span><select name="wordMatch">
+          <option value="whole">واژهٔ کامل</option><option value="partial">بخشی از واژه</option>
+        </select></label>
         <label><span>شاعر</span><select name="poet"><option value="">همهٔ شاعران</option></select></label>
         <label><span>قالب</span><select name="form"><option value="">همهٔ قالب‌ها</option></select></label>
         <label><span>روش تطبیق</span><select name="mode">
-          <option value="phrase">عبارت دقیق</option><option value="all">همهٔ واژه‌ها</option>
+          <option value="phrase">عبارت پیوسته</option><option value="all">همهٔ واژه‌ها</option>
           <option value="any">یکی از واژه‌ها</option><option value="near">واژه‌های نزدیک</option>
         </select></label>
         <label id="distance" hidden><span>حداکثر فاصله</span><input name="distance" type="number" min="0" max="20" value="3"></label>

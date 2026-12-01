@@ -27,7 +27,8 @@ assert.equal(query(masnavi, { rhyme: "اشتیاق", suffix: "ـاق", body: "ف
 assert.equal(query(masnavi, { rhyme: "اشتیاق", suffix: "ـاق", body: "وصل" }).length, 0);
 assert.deepEqual(query(compound, { query: "آن", scope: "rhyme" })[0].group.map(line => line.rhyme), ["", "است آن"]);
 assert.equal(query(compound, { query: "آن", scope: "both", mode: "any" }).length, 1);
-assert.equal(query(compound, { query: "ستان", scope: "rhyme" }).length, 1);
+assert.equal(query(compound, { query: "ستان", scope: "rhyme" }).length, 0);
+assert.equal(query(compound, { query: "ستان", scope: "rhyme", wordMatch: "partial" }).length, 1);
 assert.equal(query(compound, { query: "غلام", scope: "rhyme" }).length, 0);
 assert.equal(query(compound, { query: "را", scope: "rhyme" }).length, 0);
 assert.equal(query(compound, { query: "غلام آن", scope: "rhyme", mode: "all" }).length, 0);
@@ -53,7 +54,28 @@ assert.deepEqual(query(second, { query: "ببین تفاوت", scope: "start-lin
 assert.equal(query(second, { query: "ببین تفاوت", scope: "start-couplet" }).length, 0);
 assert.equal(query(second, { query: "شراب ناب", scope: "start-line" }).length, 0);
 assert.equal(query(second, { query: "صلا", scope: "start-line" }).length, 0);
-console.log("44 Ganjoor position and query checks passed.");
+
+const life = ["نمونهٔ واژه", "/word-test", "", "", [
+  [0, "حَیّ قائم", "حی", "", "", "Right"],
+  [1, "حیا در نگاه", "حیا", "", "", "Right"],
+  [2, "حیات جاودان", "حیات", "", "", "Right"],
+  [3, "آب حَی‌وان", "حیوان", "", "", "Right"],
+  [4, "در او روحی", "روحی", "", "", "Right"],
+]];
+for (const scope of ["text", "rhyme", "both"]) {
+  const options = { query: "حي", scope };
+  assert.deepEqual(query(life, options).map(result => result.group[0].original), ["حَیّ قائم"]);
+  assert.equal(query(life, { ...options, wordMatch: "partial" }).length, 5);
+}
+assert.equal(query(life, { query: "حی", scope: "start-line" }).length, 1);
+assert.equal(query(life, { query: "حی", scope: "start-line", wordMatch: "partial" }).length, 3);
+assert.equal(query(life, { query: "حی", scope: "end" }).length, 0);
+assert.equal(query(life, { query: "حی", scope: "end", wordMatch: "partial" }).length, 1);
+assert.equal(query(life, { query: "حی جاو", mode: "near", distance: 0 }).length, 0);
+assert.equal(query(life, { query: "حی جاو", mode: "near", distance: 0, wordMatch: "partial" }).length, 1);
+assert.equal(query(life, { rhyme: "حی", body: "آب" }).length, 0);
+assert.equal(query(life, { rhyme: "حی", body: "آب", wordMatch: "partial" }).length, 1);
+console.log("Ganjoor scope, word-matching, and query checks passed.");
 
 let startSecond;
 let releaseSecond;

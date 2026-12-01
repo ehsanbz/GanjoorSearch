@@ -12,24 +12,21 @@ function sound(value) {
   return normalize(value).replaceAll(" ", "").replace(/[آثصذضظطح]/gu, char => sounds[char]);
 }
 
-function matches(line, tokens, mode, distance) {
+function matches(line, tokens, mode, distance, partial) {
   if (!tokens.length) return true;
-  if (mode === "phrase") return ` ${line} `.includes(` ${tokens.join(" ")} `);
-  const words = line.split(" ");
-  if (mode === "end") return line === tokens.join(" ") || line.endsWith(` ${tokens.join(" ")}`);
-  if (mode === "all") return tokens.every(token => words.includes(token));
-  if (mode === "any") return tokens.some(token => words.includes(token));
-  const distinct = new Set(tokens);
-  return words.some((word, index) => distinct.has(word) &&
-    tokens.every(token => words.slice(index, index + distinct.size + distance).includes(token)));
-}
+  const phrase = tokens.join(" ");
+  if (mode === "phrase") return partial ? line.includes(phrase) : ` ${line} `.includes(` ${phrase} `);
+  if (mode === "start") return partial ? line.startsWith(phrase) : `${line} `.startsWith(`${phrase} `);
+  if (mode === "end") return partial ? line.endsWith(phrase) : ` ${line}`.endsWith(` ${phrase}`);
 
-function matchesRhyme(rhyme, tokens, mode, distance) {
-  if (!rhyme) return false;
-  if (mode === "all") return tokens.every(token => rhyme.includes(token));
-  if (mode === "any") return !tokens.length || tokens.some(token => rhyme.includes(token));
-  if (mode === "near") return matches(rhyme, tokens, mode, distance);
-  return rhyme.includes(tokens.join(" "));
+  const words = line.split(" ");
+  const matchWord = (word, token) => partial ? word.includes(token) : word === token;
+  const hasWord = (list, token) => list.some(word => matchWord(word, token));
+  if (mode === "all") return tokens.every(token => hasWord(words, token));
+  if (mode === "any") return tokens.some(token => hasWord(words, token));
+  const distinct = new Set(tokens);
+  return words.some((word, index) => tokens.some(token => matchWord(word, token)) &&
+    tokens.every(token => hasWord(words.slice(index, index + distinct.size + distance), token)));
 }
 
 export function prepare(input) {
@@ -41,6 +38,11 @@ export function prepare(input) {
 export function* findInPoem(poem, filter) {
   const [title, url, form, metre, lines] = poem;
   if ((filter.form && form !== filter.form) || (filter.metre && !normalize(metre).includes(filter.metre))) return;
+  const { scope, tokens, mode, distance } = filter;
+  const partial = filter.wordMatch === "partial";
+  const rhyme = filter.rhyme.split(" ").filter(Boolean);
+  const radif = filter.radif.split(" ").filter(Boolean);
+  const body = filter.body.split(" ").filter(Boolean);
   const groups = new Map();
   for (const [index, original, rhyme, radif, suffix, position] of lines) {
     const key = index ?? Symbol();
@@ -48,25 +50,24 @@ export function* findInPoem(poem, filter) {
     groups.get(key).push({ original, text: normalize(original), rhyme, radif, suffix, position });
   }
   for (const group of groups.values()) {
-    const bodyHits = filter.body && group.map(line => matches(line.text, filter.body.split(" "), "phrase"));
+    const bodyHits = body.length && group.map(line => matches(line.text, body, "phrase", distance, partial));
     if (bodyHits && !bodyHits.some(Boolean)) continue;
     const hits = group.map((line, index) => {
-      if (filter.rhyme && !matchesRhyme(line.rhyme, filter.rhyme.split(" "), "phrase")) return false;
-      if (filter.radif && !matches(line.radif ?? "", filter.radif.split(" "), "phrase")) return false;
+      if (rhyme.length && !matches(line.rhyme ?? "", rhyme, "phrase", distance, partial)) return false;
+      if (radif.length && !matches(line.radif ?? "", radif, "phrase", distance, partial)) return false;
       if (filter.suffix && (!line.suffix || !sound(line.suffix).endsWith(filter.suffix))) return false;
-      const { scope, tokens, mode, distance } = filter;
       if (bodyHits && !tokens.length && !filter.rhyme && !filter.radif && !filter.suffix) return bodyHits[index];
-      if (scope === "end") return hemistichs.has(line.position) && matches(line.text, tokens, "end", distance);
+      if (scope === "end") return hemistichs.has(line.position) && matches(line.text, tokens, "end", distance, partial);
       if (scope === "start-couplet" || scope === "start-line") {
         const positions = scope === "start-couplet" ? firstHemistichs : hemistichs;
-        const phrase = tokens.join(" ");
-        return positions.has(line.position) && (` ${line.text} `.startsWith(` ${phrase} `) || !phrase);
+        return positions.has(line.position) && matches(line.text, tokens, "start", distance, partial);
       }
-      if (scope === "rhyme") return matchesRhyme(line.rhyme, tokens, mode, distance);
-      if (scope === "radif") return Boolean(line.radif) && matches(line.radif, tokens, mode, distance);
-      if (scope === "both") return matchesRhyme(line.rhyme, tokens, mode, distance) ||
-        (line.radif && matches(line.radif, tokens, mode, distance));
-      return matches(line.text, tokens, mode, distance);
+      if (scope === "rhyme" || scope === "radif") {
+        return Boolean(line[scope]) && matches(line[scope], tokens, mode, distance, partial);
+      }
+      if (scope === "both") return ["rhyme", "radif"].some(field =>
+        line[field] && matches(line[field], tokens, mode, distance, partial));
+      return matches(line.text, tokens, mode, distance, partial);
     });
     if (hits.some(Boolean)) yield { title, url, form, metre, group, hits };
   }
