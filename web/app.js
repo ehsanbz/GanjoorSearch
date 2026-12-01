@@ -2,6 +2,7 @@ import { prepare } from "./engine.js?v=5";
 
 const form = document.querySelector("#search");
 const status = document.querySelector("#status");
+const progress = document.querySelector("#search-progress");
 const more = document.querySelector("#more");
 const output = document.querySelector("#results");
 const examples = {
@@ -75,12 +76,28 @@ function start() {
   worker?.terminate();
   output.replaceChildren();
   more.hidden = true;
-  status.textContent = "در حال جست‌وجو…";
-  worker = new Worker("./worker.js?v=5", { type: "module" });
-  worker.onmessage = ({ data: message }) => {
+  status.textContent = "";
+  progress.removeAttribute("value");
+  let active;
+  try {
+    active = new Worker("./worker.js?v=6", { type: "module" });
+  } catch {
+    worker = undefined;
+    progress.hidden = true;
+    status.textContent = "جست‌وجو اجرا نشد. دوباره امتحان کن.";
+    return;
+  }
+  progress.hidden = false;
+  worker = active;
+  active.onmessage = ({ data: message }) => {
+    if (worker !== active) return;
     if (message.type === "progress") {
-      status.textContent = `در حال بررسی بخش ${number.format(message.scanned + 1)} از ${number.format(message.total)}…`;
+      if (message.scanned > 0) {
+        progress.max = message.total;
+        progress.value = message.scanned;
+      }
     } else if (message.type === "page") {
+      progress.hidden = true;
       message.page.forEach(render);
       more.hidden = !message.more;
       more.disabled = false;
@@ -88,18 +105,24 @@ function start() {
         ? `${number.format(output.children.length)} بیت نمایش داده شد${message.more ? "" : " · پایان نتایج"}`
         : "بیتی با این شرط‌ها پیدا نشد.";
     } else {
+      progress.hidden = true;
       status.textContent = "بخشی از داده بارگیری نشد. دوباره جست‌وجو کن.";
     }
   };
-  worker.onerror = () => { status.textContent = "جست‌وجو اجرا نشد. دوباره امتحان کن."; };
-  worker.postMessage({ type: "search", files, filter });
+  active.onerror = () => {
+    if (worker !== active) return;
+    progress.hidden = true;
+    status.textContent = "جست‌وجو اجرا نشد. دوباره امتحان کن.";
+  };
+  active.postMessage({ type: "search", files, filter });
 }
 
 form.addEventListener("submit", event => { event.preventDefault(); start(); });
 form.addEventListener("change", updateMode);
 more.addEventListener("click", () => {
   more.disabled = true;
-  status.textContent = "در حال یافتن نتیجه‌های بیشتر…";
+  status.textContent = "";
+  progress.hidden = false;
   worker.postMessage({ type: "more" });
 });
 for (const button of document.querySelectorAll(".example")) {
