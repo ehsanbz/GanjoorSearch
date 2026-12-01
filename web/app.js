@@ -4,6 +4,7 @@ const form = document.querySelector("#search");
 const status = document.querySelector("#status");
 const progress = document.querySelector("#search-progress");
 const more = document.querySelector("#more");
+const retry = document.querySelector("#retry");
 const output = document.querySelector("#results");
 const examples = {
   rhyme: { query: "آفتاب", scope: "rhyme" },
@@ -76,11 +77,12 @@ function start() {
   worker?.terminate();
   output.replaceChildren();
   more.hidden = true;
+  retry.hidden = true;
   status.textContent = "";
   progress.removeAttribute("value");
   let active;
   try {
-    active = new Worker("./worker.js?v=7", { type: "module" });
+    active = new Worker("./worker.js?v=8", { type: "module" });
   } catch {
     worker = undefined;
     progress.hidden = true;
@@ -100,14 +102,22 @@ function start() {
       render(message.result);
     } else if (message.type === "page") {
       progress.hidden = true;
+      message.page?.forEach(render);
       more.hidden = !message.more;
       more.disabled = false;
+      retry.hidden = message.more || !message.failed;
+      const count = output.children.length;
+      if (message.failed) {
+        const missing = `${number.format(message.failed)} بخش بارگیری نشد.`;
+        status.textContent = count ? `${number.format(count)} بیت نمایش داده شد · ${missing}` : missing;
+        return;
+      }
       status.textContent = output.children.length
         ? `${number.format(output.children.length)} بیت نمایش داده شد${message.more ? "" : " · پایان نتایج"}`
         : "بیتی با این شرط‌ها پیدا نشد.";
-    } else {
+    } else if (message.type === "error") {
       progress.hidden = true;
-      status.textContent = "بخشی از داده بارگیری نشد. دوباره جست‌وجو کن.";
+      status.textContent = "جست‌وجو کامل نشد. دوباره جست‌وجو کن.";
     }
   };
   active.onerror = () => {
@@ -115,7 +125,7 @@ function start() {
     progress.hidden = true;
     status.textContent = "جست‌وجو اجرا نشد. دوباره امتحان کن.";
   };
-  active.postMessage({ type: "search", files, filter });
+  active.postMessage({ type: "search", files, filter, streamResults: true });
 }
 
 form.addEventListener("submit", event => { event.preventDefault(); start(); });
@@ -125,6 +135,13 @@ more.addEventListener("click", () => {
   status.textContent = "";
   progress.hidden = false;
   worker.postMessage({ type: "more" });
+});
+retry.addEventListener("click", () => {
+  retry.hidden = true;
+  status.textContent = "";
+  progress.removeAttribute("value");
+  progress.hidden = false;
+  worker.postMessage({ type: "retry" });
 });
 for (const button of document.querySelectorAll(".example")) {
   button.addEventListener("click", () => {

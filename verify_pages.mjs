@@ -77,6 +77,7 @@ globalThis.fetch = async url => {
 await import("./web/worker.js");
 const search = self.onmessage({ data: {
   type: "search",
+  streamResults: true,
   files: ["one", "two"],
   filter: { query: "شراب", scope: "text", mode: "phrase" },
 } });
@@ -86,9 +87,37 @@ assert.ok(!messages.some(message => message.type === "page"));
 releaseSecond();
 await search;
 assert.equal(messages.filter(message => message.type === "result").length, 20);
-assert.deepEqual(messages.at(-1), { type: "page", more: true });
+assert.deepEqual(messages.at(-1), { type: "page", more: true, failed: 0 });
 await self.onmessage({ data: { type: "more" } });
 assert.deepEqual(messages.filter(message => message.type === "result").map(message => message.result.url),
   [second[1], ...Array.from({ length: 20 }, (_, i) => `/stream-test/${i}`)]);
-assert.deepEqual(messages.at(-1), { type: "page", more: false });
+assert.deepEqual(messages.at(-1), { type: "page", more: false, failed: 0 });
 console.log("Search streams the first result before the next file and preserves pagination.");
+
+messages.length = 0;
+const loads = [];
+let available = false;
+globalThis.fetch = async (url, options) => {
+  const name = url.pathname.split("/").at(-1);
+  loads.push([name, options.cache]);
+  if (name === "missing" && !available) return new Response(null, { status: 503 });
+  const poem = [second[0], `/${name}`, ...second.slice(2)];
+  return new Response(gzipSync(JSON.stringify([poem])));
+};
+const filter = { query: "شراب", scope: "text", mode: "phrase" };
+await self.onmessage({ data: { type: "search", streamResults: true, files: ["one", "missing", "three"], filter } });
+assert.deepEqual(loads, [["one", "default"], ["missing", "default"], ["missing", "reload"], ["three", "default"]]);
+assert.deepEqual(messages.filter(message => message.type === "result").map(message => message.result.url), ["/one", "/three"]);
+assert.deepEqual(messages.at(-1), { type: "page", more: false, failed: 1 });
+available = true;
+await self.onmessage({ data: { type: "retry" } });
+assert.deepEqual(loads.at(-1), ["missing", "default"]);
+assert.deepEqual(messages.filter(message => message.type === "result").map(message => message.result.url),
+  ["/one", "/three", "/missing"]);
+assert.deepEqual(messages.at(-1), { type: "page", more: false, failed: 0 });
+
+messages.length = 0;
+await self.onmessage({ data: { type: "search", files: ["one"], filter } });
+assert.ok(!messages.some(message => message.type === "result"));
+assert.deepEqual(messages.at(-1).page.map(result => result.url), ["/one"]);
+console.log("Search keeps matches after a failed download, reloads only missing data, and supports cached pages.");
