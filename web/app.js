@@ -13,6 +13,29 @@ const exportControls = document.querySelector("#export-controls");
 const exportFormat = document.querySelector("#export-format");
 const exportStatus = document.querySelector("#export-status");
 const openExport = document.querySelector("#open-export");
+const searchGuide = document.querySelector("#search-guide");
+const exampleButtons = searchGuide.querySelectorAll("[data-example]");
+const examples = {
+  rhyme: { poet: "حافظ", query: "آفتاب", scope: "rhyme" },
+  radif: { poet: "حافظ", query: "کجا", scope: "radif" },
+  combined: { poet: "حافظ", suffix: "ـاب", radif: "کجا" },
+  text: { query: "چراغ" },
+  startCouplet: { query: "دل", scope: "start-couplet" },
+  startLine: { query: "دل", scope: "start-line" },
+  end: { query: "دل", scope: "end" },
+  compoundRhyme: { poet: "خیام", form: "Robaee", query: "آن", scope: "rhyme", rhyme: "است آن" },
+  eitherEnding: { query: "دل", scope: "both" },
+  whole: { query: "حی" },
+  partial: { query: "حی", wordMatch: "partial" },
+  phrase: { query: "دل من" },
+  all: { query: "دل جان", mode: "all" },
+  any: { query: "دل جان", mode: "any" },
+  near: { query: "دل جان", mode: "near", distance: "3" },
+  poetForm: { poet: "خیام", form: "Robaee", query: "دل" },
+  threeConditions: { rhyme: "آفتاب", radif: "کجا", body: "چراغ" },
+  suffix: { suffix: "ـستان" },
+  metre: { query: "دل", metre: "مفاعیلن" },
+};
 let pageBusy = false;
 
 function updateSearchControls() {
@@ -116,20 +139,9 @@ function updateMode() {
 function start() {
   if (!catalog) return;
   const filter = Object.fromEntries(new FormData(form));
-  for (const [field, condition] of [
-    ["rhyme", "requireRhyme"],
-    ["radif", "requireRadif"],
-    ["body", "requireBody"],
-  ]) {
-    if (form.elements[condition].checked) filter[field] = filter.query;
-  }
   filter.mode ??= "phrase";
   filter.distance = Number(filter.distance);
   const data = prepare(filter);
-  if (!data.tokens.length && (filter.requireRhyme || filter.requireRadif || filter.requireBody)) {
-    status.textContent = "برای شرط‌های ترکیبی، واژه یا عبارت را در کادر اصلی وارد کن.";
-    return;
-  }
   if (!data.tokens.length && !data.rhyme && !data.radif && !data.suffix && !data.body) {
     status.textContent = "واژه یا یکی از شرط‌های متنی را وارد کن.";
     return;
@@ -245,7 +257,20 @@ more.addEventListener("click", () => {
   worker.postMessage({ type: "more" });
 });
 document.querySelector("#open-guide").addEventListener("click", () =>
-  document.querySelector("#search-guide").showModal());
+  searchGuide.showModal());
+for (const button of exampleButtons) {
+  button.addEventListener("click", () => {
+    const { poet, ...values } = examples[button.dataset.example];
+    form.reset();
+    form.elements.poet.value = String(catalog.poets.find(item => item.name === poet)?.id ?? "");
+    for (const [name, value] of Object.entries(values)) form.elements[name].value = value;
+    const advanced = form.querySelector("details");
+    advanced.open = [...advanced.querySelectorAll("input")].some(input => input.value);
+    updateMode();
+    searchGuide.close();
+    form.elements.query.focus();
+  });
+}
 document.querySelector("#reset-search").addEventListener("click", () => {
   worker?.terminate();
   exportWorker?.terminate();
@@ -321,6 +346,7 @@ try {
   for (const value of catalog.forms) form.elements.form.append(new Option(labels[value] ?? value, value));
   document.querySelector("#count").textContent = `${number.format(catalog.count)} شعر در نمایه`;
   document.querySelector("#submit").disabled = false;
+  for (const button of exampleButtons) button.disabled = false;
   status.textContent = "";
 } catch {
   status.textContent = "فهرست داده در دسترس نیست.";

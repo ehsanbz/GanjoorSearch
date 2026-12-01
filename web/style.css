@@ -45,10 +45,6 @@ select { appearance: none; padding-inline-end: 1.8rem; background: #fff linear-g
 button { background: var(--accent); color: white; border: 1px solid var(--accent); border-radius: .55rem; padding: .55rem 1rem; min-height: 3rem; }
 details { border-block-start: 1px solid var(--edge); margin-block-start: 1.15rem; padding-block-start: .7rem; }
 summary { color: var(--accent); font-weight: bold; }
-.conditions { border: 0; padding: 0; margin-inline: 0; min-width: 0; }
-.conditions legend { padding: 0; margin-block-end: .35rem; font-size: .9rem; }
-.conditions label { display: flex; align-items: center; gap: .45rem; }
-.conditions input { width: 1.15rem; min-height: 1.15rem; margin: 0; accent-color: var(--accent); }
 .note { font-size: .875rem; color: var(--subtle); margin-block: .75rem 0; }
 .search-actions, .result-toolbar { display: flex; align-items: center; flex-wrap: wrap; gap: .55rem; }
 .result-toolbar { margin-block: .9rem; }
@@ -63,6 +59,11 @@ dialog {
 dialog::backdrop { background: #193e3466; }
 dialog h2 { margin-block-start: 0; }
 dialog li { margin-block: .45rem; }
+.guide-example {
+  min-height: 1.6rem; padding: 0 .15rem; border: 0;
+  background: transparent; color: var(--accent);
+  text-align: start; text-decoration: underline; text-underline-offset: .22em;
+}
 dialog form { display: inline; border: 0; background: transparent; padding: 0; }
 #export-format { margin-block-end: 1rem; }
 .results { margin-block: 1rem 2rem; }
