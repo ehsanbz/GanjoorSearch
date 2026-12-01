@@ -19,7 +19,7 @@ function updateSearchControls() {
   const running = Boolean(worker) && (pageBusy || !totalState?.complete);
   progress.hidden = !running;
   if (running && !pageBusy) progress.removeAttribute("value");
-  stopSearch.hidden = !running;
+  stopSearch.disabled = !running;
   openExport.disabled = running || !exportSearch || Boolean(exportWorker);
 }
 
@@ -116,9 +116,20 @@ function updateMode() {
 function start() {
   if (!catalog) return;
   const filter = Object.fromEntries(new FormData(form));
+  for (const [field, condition] of [
+    ["rhyme", "requireRhyme"],
+    ["radif", "requireRadif"],
+    ["body", "requireBody"],
+  ]) {
+    if (form.elements[condition].checked) filter[field] = filter.query;
+  }
   filter.mode ??= "phrase";
   filter.distance = Number(filter.distance);
   const data = prepare(filter);
+  if (!data.tokens.length && (filter.requireRhyme || filter.requireRadif || filter.requireBody)) {
+    status.textContent = "برای شرط‌های ترکیبی، واژه یا عبارت را در کادر اصلی وارد کن.";
+    return;
+  }
   if (!data.tokens.length && !data.rhyme && !data.radif && !data.suffix && !data.body) {
     status.textContent = "واژه یا یکی از شرط‌های متنی را وارد کن.";
     return;
@@ -151,7 +162,7 @@ function start() {
   } catch {
     worker = undefined;
     progress.hidden = true;
-    stopSearch.hidden = true;
+    stopSearch.disabled = true;
     total.textContent = "";
     status.textContent = "جست‌وجو اجرا نشد. دوباره امتحان کن.";
     return;
@@ -195,7 +206,7 @@ function start() {
         : "بیتی با این شرط‌ها پیدا نشد.";
     } else if (message.type === "error") {
       progress.hidden = true;
-      stopSearch.hidden = true;
+      stopSearch.disabled = true;
       if (!totalState?.complete) total.textContent = "شمارش کل یافته‌ها انجام نشد.";
       status.textContent = "جست‌وجو کامل نشد. دوباره جست‌وجو کن.";
     }
@@ -203,7 +214,7 @@ function start() {
   active.onerror = () => {
     if (worker !== active) return;
     progress.hidden = true;
-    stopSearch.hidden = true;
+    stopSearch.disabled = true;
     if (!totalState?.complete) total.textContent = "شمارش کل یافته‌ها انجام نشد.";
     status.textContent = "جست‌وجو اجرا نشد. دوباره امتحان کن.";
   };
@@ -216,7 +227,7 @@ stopSearch.addEventListener("click", () => {
   worker?.terminate();
   worker = undefined;
   progress.hidden = true;
-  stopSearch.hidden = true;
+  stopSearch.disabled = true;
   more.hidden = true;
   retry.hidden = true;
   const count = output.children.length;

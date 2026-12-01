@@ -5,8 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="جست‌وجوی متن، ردیف و قافیه در اشعار گنجور">
   <title>شعرجو | جست‌وجوی گنجور</title>
-  <link rel="stylesheet" href="./style.css?v=5">
-  <script type="module" src="./app.js?v=15"></script>
+  <link rel="stylesheet" href="./style.css?v=6">
+  <script type="module" src="./app.js?v=16"></script>
 </head>
 <body>
   <header class="masthead">
@@ -25,7 +25,7 @@
           <option value="start-line">آغاز مصراع</option><option value="both">ردیف یا قافیه</option>
           <option value="radif">فقط ردیف</option><option value="rhyme">فقط قافیه</option><option value="end">پایان مصراع</option>
         </select></label>
-        <div class="search-actions"><button id="submit" disabled>جست‌وجو</button><button type="button" id="stop-search" hidden>توقف جست‌وجو</button></div>
+        <div class="search-actions"><button id="submit" disabled>جست‌وجو</button><button type="button" id="stop-search" disabled>توقف جست‌وجو</button></div>
       </div>
       <div class="filters">
         <label><span>تطبیق واژه</span><select name="wordMatch">
@@ -41,10 +41,13 @@
       </div>
       <details>
         <summary>شرط‌های ترکیبی و وزن</summary>
+        <fieldset class="filters conditions">
+          <legend>واژه یا عبارت اصلی در این بخش‌ها هم باشد</legend>
+          <label><input type="checkbox" name="requireRhyme">قافیهٔ همان مصراع</label>
+          <label><input type="checkbox" name="requireRadif">ردیف همان مصراع</label>
+          <label><input type="checkbox" name="requireBody">متن همان بیت</label>
+        </fieldset>
         <div class="filters">
-          <label><span>واژه یا عبارت قافیه</span><input name="rhyme" maxlength="80" placeholder="آفتاب یا است آن"></label>
-          <label><span>عبارت ردیف</span><input name="radif" maxlength="80" placeholder="کجا"></label>
-          <label><span>متن همان بیت</span><input name="body" maxlength="120" placeholder="چراغ"></label>
           <label><span>پایان آوایی قافیه</span><input name="suffix" maxlength="30" placeholder="ـاب"></label>
           <label><span>وزن</span><input name="metre" maxlength="120" placeholder="مفاعیلن"></label>
         </div>
@@ -58,14 +61,34 @@
     </div>
     <dialog id="search-guide" aria-labelledby="guide-title">
       <h2 id="guide-title">راهنمای جست‌وجو و مثال‌ها</h2>
+      <h3>واژه یا عبارت و محل جست‌وجو</h3>
       <ul>
-        <li><strong>واژهٔ کامل:</strong> «حی» به‌صورت مستقل پیدا می‌شود.</li>
-        <li><strong>بخشی از واژه:</strong> «حی» در «حیات» هم پیدا می‌شود.</li>
-        <li><strong>محل جست‌وجو:</strong> «آغاز بیت» ابتدای مصراع اول و «آغاز مصراع» ابتدای هر دو مصراع را می‌سنجد.</li>
-        <li><strong>شاعر و قالب:</strong> «خیام» و «رباعی» را انتخاب کن تا جست‌وجو به رباعی‌های خیام محدود شود.</li>
-        <li><strong>وزن:</strong> بخشی از نام وزن، مثل «مفاعیلن»، را در شرط‌های ترکیبی وارد کن.</li>
-        <li><strong>ترکیب شرط‌ها:</strong> عبارت اصلی را خالی بگذار و «آفتاب» را در قافیه، «کجا» را در ردیف و «چراغ» را در متن همان بیت وارد کن. هر سه شرط باید در همان بیت برقرار باشند.</li>
-        <li><strong>پایان آوایی:</strong> «ـستان» هم «مستان» و هم قافیهٔ مرکب «است آن» را پیدا می‌کند.</li>
+        <li>واژه یا عبارت را یک بار در کادر اصلی بنویس. برای نمونه، «چراغ» با انتخاب <strong>متن مصراع</strong> در هر جای مصراع پیدا می‌شود.</li>
+        <li><strong>آغاز بیت</strong> ابتدای مصراع اول را می‌سنجد. <strong>آغاز مصراع</strong> ابتدای هر مصراع را می‌سنجد و <strong>پایان مصراع</strong> عبارت را در انتهای هر مصراع می‌خواهد.</li>
+        <li><strong>فقط ردیف</strong> در عبارت تکرارشوندهٔ پس از قافیه می‌گردد. برای نمونه «کجا» را امتحان کن.</li>
+        <li><strong>فقط قافیه</strong> در بخش قافیه می‌گردد. «آن» با تطبیق واژهٔ کامل در قافیهٔ مرکب «است آن» هم پیدا می‌شود. برای جست‌وجو در هر یک از این دو بخش، <strong>ردیف یا قافیه</strong> را انتخاب کن.</li>
+      </ul>
+      <h3>تطبیق واژه و روش تطبیق</h3>
+      <ul>
+        <li>در حالت <strong>واژهٔ کامل</strong>، «حی» باید واژه‌ای مستقل باشد. در حالت <strong>بخشی از واژه</strong>، «حی» در «حیات» هم پیدا می‌شود و فقط همان بخش رنگ می‌گیرد.</li>
+        <li><strong>عبارت پیوسته</strong> واژه‌ها را به همان ترتیب و پشت سر هم می‌خواهد. «دل من» را برای نمونه امتحان کن.</li>
+        <li><strong>همهٔ واژه‌ها</strong> هر دو واژهٔ «دل» و «جان» را در محل انتخاب‌شده می‌خواهد، با هر ترتیبی. <strong>یکی از واژه‌ها</strong> با پیدا شدن هر کدام نتیجه می‌دهد.</li>
+        <li><strong>واژه‌های نزدیک</strong> هر دو واژه را با فاصلهٔ مشخص پیدا می‌کند. برای «دل جان» و فاصلهٔ ۳، حداکثر سه واژه می‌تواند بین آن‌ها باشد.</li>
+        <li>در جست‌وجوی آغاز یا پایان، عبارت باید پیوسته باشد و به لبهٔ انتخاب‌شده برسد.</li>
+      </ul>
+      <h3>شاعر، قالب و شرط‌های ترکیبی</h3>
+      <ul>
+        <li>با <strong>شاعر</strong> جست‌وجو را به آثار یک شاعر محدود کن. با <strong>قالب</strong> می‌توانی فقط غزل، رباعی، مثنوی یا قالب دیگری را بگردی. برای مثال، «خیام» و «رباعی» را با هم انتخاب کن.</li>
+        <li>در <strong>شرط‌های ترکیبی</strong>، همان عبارت اصلی در بخش‌های علامت‌خورده هم به صورت پیوسته بررسی می‌شود. همهٔ گزینه‌های علامت‌خورده باید برقرار باشند. برای نمونه «آفتاب» را در کادر اصلی بنویس، «متن مصراع» را انتخاب کن و گزینهٔ «قافیهٔ همان مصراع» را علامت بزن.</li>
+        <li><strong>متن همان بیت</strong> هر دو مصراع بیت را بررسی می‌کند. اگر محل اصلی «فقط قافیه» باشد، متن بیت بخش قافیه را هم در بر می‌گیرد.</li>
+        <li><strong>پایان آوایی قافیه</strong> پایان قافیه را با توجه به املا و حروف هم‌آوا می‌سنجد. «ـستان» می‌تواند «مستان» و «است آن» را پیدا کند. تشخیص قافیه و ردیف استنباطی است.</li>
+        <li><strong>وزن</strong> جست‌وجوی عبارت اصلی را به شعرهایی با وزن انتخابی محدود می‌کند. بخشی از نام وزن، مثل «مفاعیلن»، کافی است.</li>
+      </ul>
+      <h3>پیشرفت، توقف و ذخیره</h3>
+      <ul>
+        <li>نوار پیشرفت هنگام جست‌وجو ظاهر می‌شود. یافته‌ها به‌تدریج نمایش داده می‌شوند و تعداد نمایش‌داده‌شده جدا از شمار کل می‌آید.</li>
+        <li><strong>توقف جست‌وجو</strong> هنگام جست‌وجو فعال است. پس از پایان یا توقف، می‌توانی «ذخیره همه یافته ها» را باز کنی و قالب خروجی را انتخاب کنی.</li>
+        <li><strong>پاک‌کردن و بازنشانی فرم</strong> کادرها و فیلترها را به حالت اولیه برمی‌گرداند.</li>
       </ul>
       <form method="dialog"><button>بستن</button></form>
     </dialog>
