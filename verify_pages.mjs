@@ -77,6 +77,23 @@ assert.equal(query(life, { rhyme: "حی", body: "آب" }).length, 0);
 assert.equal(query(life, { rhyme: "حی", body: "آب", wordMatch: "partial" }).length, 1);
 console.log("Ganjoor scope, word-matching, and query checks passed.");
 
+const marked = line => line.ranges.map(([start, end]) => line.original.slice(start, end));
+const combined = query(compound, { query: "آن", scope: "rhyme" })[0];
+assert.deepEqual(marked(combined.group[1]), ["آن"]);
+assert.deepEqual(marked(query(life, { query: "حی" })[0].group[0]), ["حَیّ"]);
+const partialLife = query(life, { query: "حی", wordMatch: "partial" });
+assert.deepEqual(marked(partialLife[2].group[0]), ["حی"]);
+assert.deepEqual(marked(partialLife[3].group[0]), ["حَی"]);
+const repeatedRadif = query(second, { query: "کجا", scope: "radif" })
+  .flatMap(result => result.group).find(line => line.original.split("کجا").length > 2 && line.ranges.length);
+assert.deepEqual(repeatedRadif.ranges.map(([start]) => start), [repeatedRadif.original.lastIndexOf("کجا")]);
+const textResult = query(second, { query: "شراب" })[0];
+assert.deepEqual(textResult.before, second[4].slice(0, 2).map(line => line[1]));
+assert.deepEqual(textResult.after, second[4].slice(4, 6).map(line => line[1]));
+assert.deepEqual(partialLife[0].before, []);
+assert.deepEqual(partialLife.at(-1).after, []);
+console.log("Highlights preserve original spelling and only mark the matching scope. Context stays inside the poem.");
+
 let startSecond;
 let releaseSecond;
 const secondStarted = new Promise(resolve => { startSecond = resolve; });
@@ -143,3 +160,41 @@ await self.onmessage({ data: { type: "search", files: ["one"], filter } });
 assert.ok(!messages.some(message => message.type === "result"));
 assert.deepEqual(messages.at(-1).page.map(result => result.url), ["/one"]);
 console.log("Search keeps matches after a failed download, reloads only missing data, and supports cached pages.");
+
+messages.length = 0;
+let releaseCount;
+let finishCount;
+const countGate = new Promise(resolve => { releaseCount = resolve; });
+const totalReady = new Promise(resolve => { finishCount = resolve; });
+self.postMessage = message => {
+  messages.push(message);
+  if (message.type === "total" && message.complete) finishCount(message);
+};
+globalThis.fetch = async url => {
+  if (url.pathname.endsWith("/later")) await countGate;
+  const poems = new Array(url.pathname.endsWith("/later") ? 3 : 22).fill(second);
+  return new Response(gzipSync(JSON.stringify(poems)));
+};
+await self.onmessage({ data: {
+  type: "search", streamResults: true, countResults: true, files: ["first", "later"], filter,
+} });
+assert.equal(messages.filter(message => message.type === "result").length, 20);
+assert.ok(!messages.some(message => message.type === "total" && message.complete));
+releaseCount();
+assert.deepEqual(await totalReady, { type: "total", found: 25, complete: true, missing: 0 });
+assert.equal(messages.filter(message => message.type === "result").length, 20);
+console.log("The total includes matches beyond the visible page without delaying the first matches.");
+
+messages.length = 0;
+available = false;
+globalThis.fetch = async url => {
+  if (url.pathname.endsWith("/missing") && !available) return new Response(null, { status: 503 });
+  return new Response(gzipSync(JSON.stringify([second])));
+};
+await self.onmessage({ data: {
+  type: "search", streamResults: true, countResults: true, files: ["one", "missing"], filter,
+} });
+assert.deepEqual(messages.at(-1), { type: "total", found: 1, complete: true, missing: 1 });
+available = true;
+await self.onmessage({ data: { type: "retry" } });
+assert.deepEqual(messages.at(-1), { type: "total", found: 2, complete: true, missing: 0 });

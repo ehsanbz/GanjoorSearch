@@ -1,4 +1,4 @@
-import { findInPoem, prepare } from "./engine.js?v=6";
+import { findInPoem, prepare } from "./engine.js?v=7";
 
 async function loadPoems(name, cache) {
   const response = await fetch(new URL(`data/${name}`, self.location.href), {
@@ -12,45 +12,97 @@ async function loadPoems(name, cache) {
   return poems;
 }
 
-async function* results(files, filter, progress, failed) {
+const requests = new Map();
+function readPoems(name) {
+  if (!requests.has(name)) {
+    const request = loadPoems(name, "default").catch(() => loadPoems(name, "reload"));
+    requests.set(name, request.finally(() => requests.delete(name)));
+  }
+  return requests.get(name);
+}
+
+async function* results(files, filter, progress, failed, counts) {
   let lastUpdate = 0;
   for (const [index, name] of files.entries()) {
     let poems;
     try {
-      poems = await loadPoems(name, "default").catch(() => loadPoems(name, "reload"));
+      poems = await readPoems(name);
     } catch {
       failed.push(name);
       progress(index + 1, files.length);
       continue;
     }
+    let found = 0;
     for (const [poemIndex, poem] of poems.entries()) {
-      yield* findInPoem(poem, filter);
+      for (const result of findInPoem(poem, filter)) {
+        found++;
+        yield result;
+      }
       const now = performance.now();
       if (now - lastUpdate >= 100) {
         progress(index + (poemIndex + 1) / poems.length, files.length);
         lastUpdate = now;
       }
     }
+    counts.set(name, found);
     progress(index + 1, files.length);
   }
+}
+
+function reportTotal(state) {
+  if (state !== tally || !state.enabled) return;
+  const found = [...state.counts.values()].reduce((sum, count) => sum + count, 0);
+  self.postMessage({ type: "total", found, complete: !state.running, missing: state.files.length - state.counts.size });
+}
+
+async function countRemaining(state, criteria) {
+  const pending = state.files.filter(name => !state.counts.has(name));
+  let next = 0;
+  let lastUpdate = 0;
+  async function countFiles() {
+    while (state === tally && next < pending.length) {
+      const name = pending[next++];
+      if (state.counts.has(name)) continue;
+      try {
+        const poems = await readPoems(name);
+        let found = 0;
+        for (const poem of poems) {
+          for (const _ of findInPoem(poem, criteria, false)) found++;
+        }
+        state.counts.set(name, found);
+      } catch {
+        // A missing file stays out of the total until it loads successfully.
+      }
+      const now = performance.now();
+      if (now - lastUpdate >= 250) {
+        lastUpdate = now;
+        reportTotal(state);
+      }
+    }
+  }
+  await Promise.all(Array.from({ length: Math.min(4, pending.length) }, countFiles));
+  state.running = false;
+  reportTotal(state);
 }
 
 let cursor;
 let filter;
 let failed = [];
 let streamResults;
+let tally;
 self.onmessage = async ({ data }) => {
   try {
     if (data.type === "search") {
       filter = prepare(data.filter);
       // Older cached pages expect the matches in the page message.
       streamResults = data.streamResults || new URL(self.location.href).searchParams.get("v") === "7";
+      tally = { files: data.files, counts: new Map(), enabled: data.countResults, running: false };
     }
     if (data.type === "search" || data.type === "retry") {
       const files = data.type === "search" ? data.files : failed;
       failed = [];
       cursor = results(files, filter, (scanned, total) =>
-        self.postMessage({ type: "progress", scanned, total }), failed);
+        self.postMessage({ type: "progress", scanned, total }), failed, tally.counts);
     }
     let count = 0;
     const page = [];
@@ -64,6 +116,13 @@ self.onmessage = async ({ data }) => {
     const message = { type: "page", more: count === 20, failed: failed.length };
     if (!streamResults) message.page = page;
     self.postMessage(message);
+    if (tally.enabled && data.type === "search" && message.more) {
+      tally.running = true;
+      reportTotal(tally);
+      void countRemaining(tally, filter);
+    } else {
+      reportTotal(tally);
+    }
   } catch {
     self.postMessage({ type: "error" });
   }

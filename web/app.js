@@ -1,7 +1,8 @@
-import { prepare } from "./engine.js?v=6";
+import { prepare } from "./engine.js?v=7";
 
 const form = document.querySelector("#search");
 const status = document.querySelector("#status");
+const total = document.querySelector("#result-total");
 const progress = document.querySelector("#search-progress");
 const more = document.querySelector("#more");
 const retry = document.querySelector("#retry");
@@ -20,6 +21,48 @@ const labels = {
 const number = new Intl.NumberFormat("fa");
 let worker;
 let catalog;
+let totalState;
+
+function renderTotal() {
+  const found = Math.max(totalState?.found ?? 0, output.children.length);
+  const count = number.format(found);
+  let message;
+  if (!totalState?.complete) {
+    message = found ? `دست‌کم ${count} بیت پیدا شد` : "در حال شمارش کل یافته‌ها…";
+  } else if (totalState.missing) {
+    message = `${count} بیت در بخش‌های بارگیری‌شده پیدا شد · شمارش کل کامل نیست`;
+  } else {
+    message = `کل یافته‌ها · ${count} بیت`;
+  }
+  if (total.textContent !== message) total.textContent = message;
+}
+
+function renderVerse(original, matched, ranges = []) {
+  const verse = document.createElement("p");
+  verse.className = matched ? "verse match" : "verse";
+  let endOfPrevious = 0;
+  for (const [start, end] of ranges) {
+    verse.append(original.slice(endOfPrevious, start));
+    const mark = document.createElement("mark");
+    mark.textContent = original.slice(start, end);
+    verse.append(mark);
+    endOfPrevious = end;
+  }
+  verse.append(original.slice(endOfPrevious));
+  return verse;
+}
+
+function appendContext(item, lines, label) {
+  if (!lines?.length) return;
+  const context = document.createElement("div");
+  context.className = "couplet-context";
+  const caption = document.createElement("p");
+  caption.className = "context-label";
+  caption.textContent = label;
+  context.append(caption);
+  for (const original of lines) context.append(renderVerse(original, false));
+  item.append(context);
+}
 
 function render(result) {
   const item = document.createElement("li");
@@ -29,12 +72,11 @@ function render(result) {
   link.href = new URL("https://ganjoor.net" + result.url);
   heading.append(link);
   item.append(heading);
+  appendContext(item, result.before, "بیت قبل");
   for (const [index, line] of result.group.entries()) {
-    const verse = document.createElement("p");
-    verse.className = result.hits[index] ? "verse match" : "verse";
-    verse.textContent = line.original;
-    item.append(verse);
+    item.append(renderVerse(line.original, result.hits[index], line.ranges));
   }
+  appendContext(item, result.after, "بیت بعد");
   const details = new Set();
   for (const [index, line] of result.group.entries()) {
     if (!result.hits[index] || !line.rhyme) continue;
@@ -79,13 +121,16 @@ function start() {
   more.hidden = true;
   retry.hidden = true;
   status.textContent = "";
+  totalState = undefined;
+  renderTotal();
   progress.removeAttribute("value");
   let active;
   try {
-    active = new Worker("./worker.js?v=9", { type: "module" });
+    active = new Worker("./worker.js?v=10", { type: "module" });
   } catch {
     worker = undefined;
     progress.hidden = true;
+    total.textContent = "";
     status.textContent = "جست‌وجو اجرا نشد. دوباره امتحان کن.";
     return;
   }
@@ -98,8 +143,12 @@ function start() {
         progress.max = message.total;
         progress.value = message.scanned;
       }
+    } else if (message.type === "total") {
+      totalState = message;
+      renderTotal();
     } else if (message.type === "result") {
       render(message.result);
+      renderTotal();
     } else if (message.type === "page") {
       progress.hidden = true;
       message.page?.forEach(render);
@@ -107,6 +156,10 @@ function start() {
       more.disabled = false;
       retry.hidden = message.more || !message.failed;
       const count = output.children.length;
+      if (!totalState && !message.more) {
+        totalState = { found: count, complete: true, missing: message.failed };
+      }
+      renderTotal();
       if (message.failed) {
         const missing = `${number.format(message.failed)} بخش بارگیری نشد.`;
         status.textContent = count ? `${number.format(count)} بیت نمایش داده شد · ${missing}` : missing;
@@ -117,15 +170,17 @@ function start() {
         : "بیتی با این شرط‌ها پیدا نشد.";
     } else if (message.type === "error") {
       progress.hidden = true;
+      if (!totalState?.complete) total.textContent = "شمارش کل یافته‌ها انجام نشد.";
       status.textContent = "جست‌وجو کامل نشد. دوباره جست‌وجو کن.";
     }
   };
   active.onerror = () => {
     if (worker !== active) return;
     progress.hidden = true;
+    if (!totalState?.complete) total.textContent = "شمارش کل یافته‌ها انجام نشد.";
     status.textContent = "جست‌وجو اجرا نشد. دوباره امتحان کن.";
   };
-  active.postMessage({ type: "search", files, filter, streamResults: true });
+  active.postMessage({ type: "search", files, filter, streamResults: true, countResults: true });
 }
 
 form.addEventListener("submit", event => { event.preventDefault(); start(); });
