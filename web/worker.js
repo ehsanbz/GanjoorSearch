@@ -90,8 +90,43 @@ let filter;
 let failed = [];
 let streamResults;
 let tally;
+
+function csvRow(values) {
+  return values.map(value => {
+    const safe = /^[\s]*[=+@-]|^[\t\r\n]/u.test(value) ? "'" + value : value;
+    return '"' + safe.replaceAll('"', '""') + '"';
+  }).join(",") + "\r\n";
+}
+
+async function exportMatches({ files, filter, poets }) {
+  const criteria = prepare(filter);
+  const failed = [];
+  const parts = ["\uFEFF", csvRow(["شاعر", "عنوان شعر", "لینک شعر", "بیت نتیجه", "بیت قبل", "بیت بعد"])];
+  let rows = [];
+  let count = 0;
+  for (const file of files) {
+    const matches = results([file], criteria, () => {}, failed, new Map());
+    for await (const match of matches) {
+      rows.push(csvRow([poets[file], match.title, "https://ganjoor.net" + match.url,
+        match.group.map(line => line.original).join("\n"), match.before.join("\n"), match.after.join("\n")]));
+      count++;
+      if (rows.length === 1000) {
+        parts.push(new Blob(rows));
+        rows = [];
+      }
+    }
+    if (failed.length) throw new Error("Missing export data");
+  }
+  parts.push(new Blob(rows));
+  self.postMessage({ type: "export-ready", count, file: new Blob(parts, { type: "text/csv;charset=utf-8" }) });
+}
+
 self.onmessage = async ({ data }) => {
   try {
+    if (data.type === "export") {
+      await exportMatches(data);
+      return;
+    }
     if (data.type === "search") {
       filter = prepare(data.filter);
       // Older cached pages expect the matches in the page message.

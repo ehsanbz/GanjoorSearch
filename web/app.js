@@ -7,6 +7,8 @@ const progress = document.querySelector("#search-progress");
 const more = document.querySelector("#more");
 const retry = document.querySelector("#retry");
 const output = document.querySelector("#results");
+const exportButton = document.querySelector("#export");
+const exportStatus = document.querySelector("#export-status");
 const examples = {
   rhyme: { query: "آفتاب", scope: "rhyme" },
   radif: { query: "کجا", scope: "radif" },
@@ -21,6 +23,8 @@ const labels = {
 const number = new Intl.NumberFormat("fa");
 let worker;
 let catalog;
+let exportWorker;
+let exportSearch;
 let totalState;
 
 function renderTotal() {
@@ -116,6 +120,13 @@ function start() {
   }
   const files = catalog.poets.filter(poet => !filter.poet || String(poet.id) === filter.poet)
     .flatMap(poet => poet.files);
+  exportWorker?.terminate();
+  exportWorker = undefined;
+  exportSearch = { files, filter, poets: Object.fromEntries(catalog.poets.flatMap(poet =>
+    poet.files.map(file => [file, poet.name]))) };
+  exportButton.hidden = true;
+  exportButton.disabled = false;
+  exportStatus.textContent = "";
   worker?.terminate();
   output.replaceChildren();
   more.hidden = true;
@@ -148,6 +159,7 @@ function start() {
       renderTotal();
     } else if (message.type === "result") {
       render(message.result);
+      exportButton.hidden = false;
       renderTotal();
     } else if (message.type === "page") {
       progress.hidden = true;
@@ -190,6 +202,40 @@ more.addEventListener("click", () => {
   status.textContent = "";
   progress.hidden = false;
   worker.postMessage({ type: "more" });
+});
+exportButton.addEventListener("click", () => {
+  exportButton.disabled = true;
+  exportStatus.textContent = "در حال آماده‌سازی همهٔ یافته‌ها…";
+  const finish = message => {
+    exportWorker?.terminate();
+    exportWorker = undefined;
+    exportButton.disabled = false;
+    exportStatus.textContent = message;
+  };
+  try {
+    const active = new Worker("./worker.js?v=11", { type: "module" });
+    exportWorker = active;
+    active.onmessage = ({ data }) => {
+      if (exportWorker !== active) return;
+      if (data.type === "export-ready") {
+        const url = URL.createObjectURL(data.file);
+        const link = document.createElement("a");
+        link.href = url;
+        link.download = "ganjoor-results.csv";
+        link.click();
+        setTimeout(() => URL.revokeObjectURL(url), 30000);
+        finish(`${number.format(data.count)} یافته در فایل خروجی است.`);
+      } else {
+        finish("خروجی کامل نشد. دوباره تلاش کن.");
+      }
+    };
+    active.onerror = () => {
+      if (exportWorker === active) finish("خروجی کامل نشد. دوباره تلاش کن.");
+    };
+    active.postMessage({ type: "export", ...exportSearch });
+  } catch {
+    finish("خروجی کامل نشد. دوباره تلاش کن.");
+  }
 });
 retry.addEventListener("click", () => {
   retry.hidden = true;

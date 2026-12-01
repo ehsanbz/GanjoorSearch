@@ -198,3 +198,16 @@ assert.deepEqual(messages.at(-1), { type: "total", found: 1, complete: true, mis
 available = true;
 await self.onmessage({ data: { type: "retry" } });
 assert.deepEqual(messages.at(-1), { type: "total", found: 2, complete: true, missing: 0 });
+
+globalThis.fetch = async () => new Response(gzipSync(JSON.stringify(new Array(23).fill(second))));
+await self.onmessage({ data: { type: "export", files: ["one"], filter, poets: { one: "حافظ" } } });
+const exported = messages.at(-1);
+assert.equal(exported.type, "export-ready");
+assert.equal(exported.count, 23);
+const csv = await exported.file.text();
+assert.ok(csv.includes('"شاعر","عنوان شعر","لینک شعر","بیت نتیجه","بیت قبل","بیت بعد"'));
+assert.equal(csv.split('"https://ganjoor.net' + second[1] + '"').length - 1, 23);
+for (const neighbour of [...textResult.before, ...textResult.after]) {
+  assert.ok(csv.includes(neighbour.replaceAll('"', '""')));
+}
+console.log("Excel-compatible export includes all matches and their adjacent verses.");
