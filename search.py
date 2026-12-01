@@ -276,14 +276,11 @@ def search(db, query, scope, mode, poet="", form="", metre="", limit=20, offset=
             raise ValueError("Proximity search requires at least two words and a distance of 0–100.")
         expression = f"NEAR({' '.join(terms)}, {distance})"
     match = f"{SCOPES[scope]} : ({expression})"
+    if scope == "rhyme-or-radif":
+        # A combined search must match within one field, including for all-word queries.
+        match = f"rhyme : ({expression}) OR radif : ({expression})"
     clauses = ["words MATCH ?"]
     params = [match]
-    if scope == "rhyme":
-        clauses.append("words.rhyme = ?")
-        params.append(normalized)
-    if scope == "rhyme-or-radif":
-        clauses.append("(words.rhyme = ? OR words.rowid IN (SELECT rowid FROM words WHERE words MATCH ?))")
-        params.extend([normalized, f"radif : ({expression})"])
     if scope in {"start-couplet", "start-line"}:
         clauses.append("(words.body = ? OR words.body LIKE ?)")
         params.extend([normalized, normalized + " %"])
