@@ -1,3 +1,15 @@
+@font-face {
+  font-family: Vazirmatn;
+  src: url("./Vazirmatn.woff2") format("woff2");
+  font-weight: 100 900;
+  font-display: swap;
+}
+@font-face {
+  font-family: Amiri;
+  src: url("./Amiri-Regular.woff2") format("woff2");
+  font-weight: 400;
+  font-display: swap;
+}
 :root {
   color-scheme: light;
   --paper: #f8f6f0;
@@ -5,7 +17,7 @@
   --subtle: #4a6058;
   --accent: #205847;
   --edge: #cdd8cf;
-  font-family: Tahoma, "Segoe UI", sans-serif;
+  font-family: Vazirmatn, Tahoma, "Segoe UI", sans-serif;
 }
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
@@ -21,7 +33,7 @@ button:disabled { opacity: .55; cursor: default; }
 .masthead a { color: #f6f2e5; }
 .wordmark { font-size: 1.25rem; font-weight: bold; text-decoration: none; }
 .intro { padding-block: 3rem 1.8rem; }
-h1 { margin: 0; font-size: clamp(2rem, 6vw, 3.75rem); line-height: 1.4; letter-spacing: -.05em; }
+h1 { margin: 0; font-size: clamp(2rem, 6vw, 3.75rem); line-height: 1.4; }
 .intro p { color: var(--subtle); margin-block: .4rem 0; }
 form, .results li { border: 1px solid var(--edge); border-radius: 1rem; background: #fffefa; }
 form { padding: clamp(1rem, 4vw, 1.8rem); }
@@ -41,7 +53,7 @@ summary { color: var(--accent); font-weight: bold; }
 ol { list-style: none; padding: 0; display: grid; gap: .7rem; }
 .results li { padding: 1rem 1.25rem; }
 .results h2 { font-size: .95rem; margin: 0 0 .45rem; }
-.verse { margin: 0; font-size: 1.05rem; padding-inline: .5rem; border-inline-start: 3px solid transparent; }
+.verse { margin: 0; font-family: Amiri, Vazirmatn, serif; font-size: 1.3rem; line-height: 1.85; padding-inline: .5rem; border-inline-start: 3px solid transparent; }
 .match { background: #eaf3ec; border-color: #3a7658; }
 .metadata { margin: .55rem 0 0; color: var(--subtle); font-size: .85rem; }
 footer.wrap { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .5rem; border-block-start: 1px solid var(--edge); padding-block: 1rem; font-size: .875rem; color: var(--subtle); }

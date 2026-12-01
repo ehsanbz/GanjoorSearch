@@ -28,12 +28,7 @@ def preprocess(poem):
         if not verse["words"] or verse["Position"] == "Comment":
             continue
         rhyme, radif, suffix = endings.get(verse["VOrder"], ("", "", ""))
-        line = [verse.get("CoupletIndex"), verse["Text"]]
-        if rhyme:
-            line.extend([rhyme, radif, suffix])
-        elif verse["Position"] == "Paragraph":
-            line.append(None)
-        lines.append(line)
+        lines.append([verse.get("CoupletIndex"), verse["Text"], rhyme, radif, suffix, verse["Position"]])
     return [poem.get("FullTitle") or poem["Title"], poem["FullUrl"],
             primary.get("PoemFormat") or "", metre, lines]
 
@@ -63,7 +58,7 @@ def export(archive, output):
             if not batch:
                 return
             entry = catalog[active]
-            name = f"{entry['id']}-{len(entry['files'])}.gz"
+            name = f"v2-{entry['id']}-{len(entry['files'])}.gz"
             (assets / name).write_bytes(gzip.compress(b"[" + b",".join(batch) + b"]", compresslevel=5, mtime=0))
             entry["files"].append(name)
             batch.clear()

@@ -5,8 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="جست‌وجوی متن، ردیف و قافیه در اشعار گنجور">
   <title>شعرجو | جست‌وجوی گنجور</title>
-  <link rel="stylesheet" href="./style.css">
-  <script type="module" src="./app.js"></script>
+  <link rel="stylesheet" href="./style.css?v=2">
+  <script type="module" src="./app.js?v=2"></script>
 </head>
 <body>
   <header class="masthead">
@@ -21,7 +21,8 @@
       <div class="query-row">
         <label><span>واژه یا عبارت</span><input name="query" type="search" maxlength="160" placeholder="مثلاً آفتاب"></label>
         <label><span>محل جست‌وجو</span><select name="scope">
-          <option value="text">متن مصراع</option><option value="both">ردیف یا قافیه</option>
+          <option value="text">متن مصراع</option><option value="start-couplet">آغاز بیت</option>
+          <option value="start-line">آغاز مصراع</option><option value="both">ردیف یا قافیه</option>
           <option value="radif">فقط ردیف</option><option value="rhyme">فقط قافیه</option><option value="end">پایان مصراع</option>
         </select></label>
         <button id="submit" disabled>جست‌وجو</button>

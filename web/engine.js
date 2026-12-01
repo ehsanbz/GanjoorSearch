@@ -1,5 +1,7 @@
 const letters = { ي: "ی", ى: "ی", ك: "ک", "ۀ": "ه", "ة": "ه" };
-const sounds = { ث: "س", ص: "س", ذ: "ز", ض: "ز", ظ: "ز", ط: "ت", ح: "ه" };
+const sounds = { آ: "ا", ث: "س", ص: "س", ذ: "ز", ض: "ز", ظ: "ز", ط: "ت", ح: "ه" };
+const hemistichs = new Set(["Right", "Left", "CenteredVerse1", "CenteredVerse2"]);
+const firstHemistichs = new Set(["Right", "CenteredVerse1"]);
 
 export function normalize(value = "") {
   return value.normalize("NFKC").replace(/[يىكۀة]/gu, char => letters[char])
@@ -7,7 +9,7 @@ export function normalize(value = "") {
 }
 
 function sound(value) {
-  return normalize(value).replaceAll(" ", "").replace(/[ثصذضظطح]/gu, char => sounds[char]);
+  return normalize(value).replaceAll(" ", "").replace(/[آثصذضظطح]/gu, char => sounds[char]);
 }
 
 function matches(line, tokens, mode, distance) {
@@ -32,20 +34,26 @@ export function* findInPoem(poem, filter) {
   const [title, url, form, metre, lines] = poem;
   if ((filter.form && form !== filter.form) || (filter.metre && !normalize(metre).includes(filter.metre))) return;
   const groups = new Map();
-  for (const [index, original, rhyme, radif, suffix] of lines) {
+  for (const [index, original, rhyme, radif, suffix, position] of lines) {
     const key = index ?? Symbol();
     if (!groups.has(key)) groups.set(key, []);
-    groups.get(key).push({ original, text: normalize(original), rhyme, radif, suffix });
+    groups.get(key).push({ original, text: normalize(original), rhyme, radif, suffix, position });
   }
   for (const group of groups.values()) {
-    if (filter.body && !group.some(line => matches(line.text, filter.body.split(" "), "phrase"))) continue;
-    const hits = group.map(line => {
+    const bodyHits = filter.body && group.map(line => matches(line.text, filter.body.split(" "), "phrase"));
+    if (bodyHits && !bodyHits.some(Boolean)) continue;
+    const hits = group.map((line, index) => {
       if (filter.rhyme && line.rhyme !== filter.rhyme) return false;
       if (filter.radif && !matches(line.radif ?? "", filter.radif.split(" "), "phrase")) return false;
       if (filter.suffix && (!line.suffix || !sound(line.suffix).endsWith(filter.suffix))) return false;
       const { scope, tokens, mode, distance } = filter;
-      if (scope === "end" && line.rhyme === null) return false;
-      if (scope === "end") return matches(line.text, tokens, "end", distance);
+      if (bodyHits && !tokens.length && !filter.rhyme && !filter.radif && !filter.suffix) return bodyHits[index];
+      if (scope === "end") return hemistichs.has(line.position) && matches(line.text, tokens, "end", distance);
+      if (scope === "start-couplet" || scope === "start-line") {
+        const positions = scope === "start-couplet" ? firstHemistichs : hemistichs;
+        const phrase = tokens.join(" ");
+        return positions.has(line.position) && (` ${line.text} `.startsWith(` ${phrase} `) || !phrase);
+      }
       if (scope === "rhyme" || scope === "radif") {
         return Boolean(line[scope]) && matches(line[scope], tokens, mode, distance);
       }

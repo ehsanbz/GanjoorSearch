@@ -17,7 +17,8 @@ ROOT = Path(__file__).resolve().parent
 DATABASE = ROOT / "ganjoor.sqlite"
 LETTERS = str.maketrans({"ي": "ی", "ى": "ی", "ك": "ک", "ۀ": "ه", "ة": "ه", "ـ": "", "\u200c": "", "\u200d": ""})
 MONORHYME = {"Ghazal", "Ghaside", "Ghete", "Robaee", "Dobeyti"}
-SCOPES = {"text": "body", "end": "body", "radif": "radif", "rhyme": "rhyme", "rhyme-or-radif": "{rhyme radif}"}
+SCOPES = {"text": "body", "start-couplet": "body", "start-line": "body", "end": "body",
+          "radif": "radif", "rhyme": "rhyme", "rhyme-or-radif": "{rhyme radif}"}
 
 
 def normalize(value):
@@ -27,20 +28,35 @@ def normalize(value):
     )))
 
 
-def split_ending(words, size, suffix):
-    if len(words) <= size or not "".join(words).endswith(suffix):
+def rhyme_spelling(word):
+    return word.replace("آ", "ا")
+
+
+def split_ending(words, size, suffix, *, minimum_relaxed=2, reject_compound=False):
+    if len(words) <= size:
         return None
     before = words[:-size] if size else words
     radif = tuple(words[-size:]) if size else ()
-    tail = "".join(radif)
-    if len(tail) >= len(suffix):
+    tail = rhyme_spelling("".join(radif))
+    if len(tail) >= len(suffix) or not suffix.endswith(tail):
         return None
     rhyme_suffix = suffix[:-len(tail)] if tail else suffix
-    return (before[-1], radif, rhyme_suffix) if before[-1].endswith(rhyme_suffix) else None
+    word = before[-1]
+    comparable = rhyme_spelling(word)
+    if comparable.endswith(rhyme_suffix):
+        return word, radif, rhyme_suffix
+    # Ganjoor occasionally records extra letters from just one rhyme word.
+    # A recorded ending spanning two words cannot be assigned to the last word alone.
+    if reject_compound and len(before) > 1 and rhyme_spelling("".join(before[-2:])).endswith(rhyme_suffix):
+        return None
+    for length in range(min(len(comparable), len(rhyme_suffix) - 1), minimum_relaxed - 1, -1):
+        if comparable.endswith(rhyme_suffix[-length:]):
+            return word, radif, rhyme_suffix[-length:]
+    return None
 
 
 def analyze_masnavi(verses, sections):
-    suffixes = {section["Index"]: normalize(section.get("RhymeLetters")).replace(" ", "")
+    suffixes = {section["Index"]: rhyme_spelling(normalize(section.get("RhymeLetters")).replace(" ", ""))
                 for section in sections if section.get("SectionType") == "Couplet"}
     pairs = {}
     for verse in verses:
@@ -53,43 +69,88 @@ def analyze_masnavi(verses, sections):
         if not suffix or len(pair) != 2 or {verse["Position"] for verse in pair} != {"Right", "Left"}:
             continue
         first, second = pair
-        for size in range(min(len(first["words"]), len(second["words"])) - 1, -1, -1):
+        limit = min(len(first["words"]), len(second["words"]), len(suffix)) - 1
+        for size in range(limit, -1, -1):
             left = split_ending(first["words"], size, suffix)
             right = split_ending(second["words"], size, suffix)
             if left and right and left[0] != right[0] and left[1] == right[1]:
-                for verse, (word, radif, rhyme_suffix) in zip(pair, (left, right)):
-                    endings[verse["VOrder"]] = word, " ".join(radif), rhyme_suffix
+                shared = min(left[2], right[2], key=len)
+                for verse, (word, radif, _) in zip(pair, (left, right)):
+                    endings[verse["VOrder"]] = word, " ".join(radif), shared
                 break
     return endings
 
 
+def split_joined_radif(verse, radif, suffix):
+    """Recover a known radif after an explicit half-space."""
+    for boundary in re.finditer("\u200c", verse["Text"]):
+        if tuple(normalize(verse["Text"][boundary.end():]).split()) != radif:
+            continue
+        words = normalize(verse["Text"][:boundary.start()]).split() + list(radif)
+        match = split_ending(words, len(radif), suffix, reject_compound=True)
+        if match:
+            return match
+    return None
+
+
 def analyze_endings(verses, section, sections=()):
-    """Return rhyme words and inferred radif for supported monorhyme sections."""
+    """Return rhyme words, inferred radif, and rhyme endings by verse number."""
     if section.get("PoemFormat") == "Masnavi":
         return analyze_masnavi(verses, sections)
-    suffix = normalize(section.get("RhymeLetters")).replace(" ", "")
-    if not suffix or section.get("PoemFormat") not in MONORHYME:
+    suffix = rhyme_spelling(normalize(section.get("RhymeLetters")).replace(" ", ""))
+    form = section.get("PoemFormat")
+    if not suffix or form not in MONORHYME:
         return {}
     left = [verse for verse in verses if verse["Position"] == "Left" and verse["words"]]
     if len(left) < 2:
         return {}
 
-    # A radif must follow distinct rhyme words and fit most second hemistichs.
-    for size in range(min(len(verse["words"]) for verse in left) - 1, -1, -1):
-        candidates = [candidate for verse in left if (candidate := split_ending(verse["words"], size, suffix))]
-        for radif, count in Counter(radif for _, radif, _ in candidates).most_common():
-            distinct = {word for word, ending, _ in candidates if ending == radif}
-            if count * 2 <= len(left) or len(distinct) < 2:
+    opening = left[0].get("CoupletIndex")
+    evidence = [
+        verse for verse in verses if verse["words"] and (
+            verse["Position"] == "Left" or (form != "Ghete" and verse["Position"] == "Right"
+            and opening is not None and verse.get("CoupletIndex") == opening)
+        )
+    ]
+    plain = {
+        verse["VOrder"]: split_ending(verse["words"], 0, suffix, minimum_relaxed=3, reject_compound=True)
+        for verse in evidence
+    }
+    limit = min(max(len(verse["words"]) for verse in evidence), len(suffix)) - 1
+    for size in range(limit, -1, -1):
+        candidates = {
+            verse["VOrder"]: match for verse in evidence
+            if (match := (split_ending(verse["words"], size, suffix, reject_compound=True)
+                          if size else plain[verse["VOrder"]]))
+        }
+        for radif, _ in Counter(radif for _, radif, _ in candidates.values()).most_common():
+            matching = {order: match for order, match in candidates.items() if match[1] == radif}
+            if len({word for word, _, _ in matching.values()}) < 2:
                 continue
-            opening = left[0].get("CoupletIndex")
-            return {
-                verse["VOrder"]: (match[0], " ".join(radif), match[2])
-                for verse in verses
-                if (verse["Position"] == "Left" or
-                    (verse["Position"] == "Right" and opening is not None
-                     and verse.get("CoupletIndex") == opening and section["PoemFormat"] != "Ghete"))
-                and (match := split_ending(verse["words"], size, suffix)) and match[1] == radif
-            }
+            if radif:
+                for verse in evidence:
+                    order = verse["VOrder"]
+                    if order not in matching and (match := split_joined_radif(verse, radif, suffix)):
+                        matching[order] = match
+            # The particle «را» alternates with genuine rhyme words like «مدارا».
+            # Other fused endings may instead be the radif with a missing separator.
+            attached = {order: match for order, match in plain.items()
+                        if radif == ("را",) and match and match[2] == suffix and order not in matching}
+            if (len(matching) + len(attached)) * 2 <= len(evidence):
+                continue
+            shared = min((match[2] for match in matching.values()), key=len)
+            endings = {order: (word, " ".join(radif), shared) for order, (word, _, _) in matching.items()}
+            endings.update({order: (match[0], "", suffix) for order, match in attached.items()})
+            if form in {"Robaee", "Dobeyti"} and len(verses) == 4:
+                # The third line can rhyme too. Require the established ending.
+                for verse in verses:
+                    if verse["Position"] != "Right" or verse.get("CoupletIndex") == opening:
+                        continue
+                    match = split_ending(verse["words"], size, shared + rhyme_spelling("".join(radif)),
+                                         minimum_relaxed=len(shared), reject_compound=True)
+                    if match and match[1] == radif and match[2] == shared:
+                        endings[verse["VOrder"]] = match[0], " ".join(radif), shared
+            return endings
     return {}
 
 
@@ -175,8 +236,8 @@ def search(db, query, scope, mode, poet="", form="", metre="", limit=20, offset=
     tokens = normalized.split()
     if not tokens or len(tokens) > 40 or len(normalized) > 500:
         raise ValueError("Enter a query of 1–40 words and at most 500 characters.")
-    if scope == "end" and mode != "phrase":
-        raise ValueError("End-of-line searches use exact phrases.")
+    if scope in {"start-couplet", "start-line", "end"} and mode != "phrase":
+        raise ValueError("Beginning and ending searches use exact phrases.")
     terms = [f'"{token}"' for token in tokens]
     operator = " OR " if mode == "any" else " AND "
     expression = operator.join(terms)
@@ -189,6 +250,13 @@ def search(db, query, scope, mode, poet="", form="", metre="", limit=20, offset=
     match = f"{SCOPES[scope]} : ({expression})"
     clauses = ["words MATCH ?"]
     params = [match]
+    if scope in {"start-couplet", "start-line"}:
+        clauses.append("(words.body = ? OR words.body LIKE ?)")
+        params.extend([normalized, normalized + " %"])
+        if scope == "start-couplet":
+            clauses.append("lines.position IN ('Right', 'CenteredVerse1')")
+        else:
+            clauses.append("lines.position IN ('Right', 'Left', 'CenteredVerse1', 'CenteredVerse2')")
     if scope == "end":
         clauses.append("lines.position IN ('Right', 'Left', 'CenteredVerse1', 'CenteredVerse2') "
                        "AND (words.body = ? OR words.body LIKE ?)")
