@@ -27,8 +27,46 @@ def normalize(value):
     )))
 
 
-def analyze_endings(verses, section):
+def split_ending(words, size, suffix):
+    if len(words) <= size or not "".join(words).endswith(suffix):
+        return None
+    before = words[:-size] if size else words
+    radif = tuple(words[-size:]) if size else ()
+    tail = "".join(radif)
+    if len(tail) >= len(suffix):
+        return None
+    rhyme_suffix = suffix[:-len(tail)] if tail else suffix
+    return (before[-1], radif, rhyme_suffix) if before[-1].endswith(rhyme_suffix) else None
+
+
+def analyze_masnavi(verses, sections):
+    suffixes = {section["Index"]: normalize(section.get("RhymeLetters")).replace(" ", "")
+                for section in sections if section.get("SectionType") == "Couplet"}
+    pairs = {}
+    for verse in verses:
+        section = verse.get("SectionIndex2")
+        if section in suffixes and verse["Position"] in {"Right", "Left"} and verse["words"]:
+            pairs.setdefault(section, []).append(verse)
+    endings = {}
+    for section, pair in pairs.items():
+        suffix = suffixes[section]
+        if not suffix or len(pair) != 2 or {verse["Position"] for verse in pair} != {"Right", "Left"}:
+            continue
+        first, second = pair
+        for size in range(min(len(first["words"]), len(second["words"])) - 1, -1, -1):
+            left = split_ending(first["words"], size, suffix)
+            right = split_ending(second["words"], size, suffix)
+            if left and right and left[0] != right[0] and left[1] == right[1]:
+                for verse, (word, radif, rhyme_suffix) in zip(pair, (left, right)):
+                    endings[verse["VOrder"]] = word, " ".join(radif), rhyme_suffix
+                break
+    return endings
+
+
+def analyze_endings(verses, section, sections=()):
     """Return rhyme words and inferred radif for supported monorhyme sections."""
+    if section.get("PoemFormat") == "Masnavi":
+        return analyze_masnavi(verses, sections)
     suffix = normalize(section.get("RhymeLetters")).replace(" ", "")
     if not suffix or section.get("PoemFormat") not in MONORHYME:
         return {}
@@ -36,34 +74,21 @@ def analyze_endings(verses, section):
     if len(left) < 2:
         return {}
 
-    def split(words, size):
-        if len(words) <= size:
-            return None
-        before = words[:-size] if size else words
-        if not "".join(words).endswith(suffix):
-            return None
-        radif = tuple(words[-size:]) if size else ()
-        tail = "".join(radif)
-        if len(tail) >= len(suffix):
-            return None
-        rhyme_suffix = suffix[:-len(tail)] if tail else suffix
-        return (before[-1], radif) if before[-1].endswith(rhyme_suffix) else None
-
     # A radif must follow distinct rhyme words and fit most second hemistichs.
     for size in range(min(len(verse["words"]) for verse in left) - 1, -1, -1):
-        candidates = [candidate for verse in left if (candidate := split(verse["words"], size))]
-        for radif, count in Counter(radif for _, radif in candidates).most_common():
-            distinct = {word for word, ending in candidates if ending == radif}
+        candidates = [candidate for verse in left if (candidate := split_ending(verse["words"], size, suffix))]
+        for radif, count in Counter(radif for _, radif, _ in candidates).most_common():
+            distinct = {word for word, ending, _ in candidates if ending == radif}
             if count * 2 <= len(left) or len(distinct) < 2:
                 continue
             opening = left[0].get("CoupletIndex")
             return {
-                verse["VOrder"]: (match[0], " ".join(radif))
+                verse["VOrder"]: (match[0], " ".join(radif), match[2])
                 for verse in verses
                 if (verse["Position"] == "Left" or
                     (verse["Position"] == "Right" and opening is not None
                      and verse.get("CoupletIndex") == opening and section["PoemFormat"] != "Ghete"))
-                and (match := split(verse["words"], size)) and match[1] == radif
+                and (match := split_ending(verse["words"], size, suffix)) and match[1] == radif
             }
     return {}
 
@@ -98,11 +123,11 @@ def import_poem(db, poem, poets):
     ))
     for verse in verses:
         verse["words"] = normalize(verse.get("Text")).split()
-    endings = analyze_endings(verses, primary)
+    endings = analyze_endings(verses, primary, sections)
     for verse in verses:
         if not verse["words"] or verse["Position"] == "Comment":
             continue
-        rhyme, radif = endings.get(verse["VOrder"], ("", ""))
+        rhyme, radif, _ = endings.get(verse["VOrder"], ("", "", ""))
         row = db.execute("INSERT INTO lines(poem, verse, couplet, original, position, rhyme_word, radif_text) VALUES (?, ?, ?, ?, ?, ?, ?)", (
             poem["Id"], verse["VOrder"], verse.get("CoupletIndex"), verse["Text"], verse["Position"], rhyme, radif,
         ))

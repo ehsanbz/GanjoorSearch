@@ -14,7 +14,8 @@ if __name__ == "__main__":
         names = archive.namelist()
         poems = [
             preprocess(json.loads(archive.read(next(name for name in names if name.endswith(suffix)))))
-            for suffix in ("/hafez/ghazal/sh1.json", "/hafez/ghazal/sh2.json")
+            for suffix in ("/hafez/ghazal/sh1.json", "/hafez/ghazal/sh2.json",
+                           "/abolhasan/divan/ghazal/sh23.json", "/moulavi/masnavi/daftar1/sh1.json")
         ]
     subprocess.run(["node", str(Path(__file__).with_name("verify_pages.mjs"))],
                    input=json.dumps(poems), text=True, check=True)

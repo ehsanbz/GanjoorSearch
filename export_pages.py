@@ -22,15 +22,12 @@ def preprocess(poem):
     verses = sorted(poem.get("Verses") or [], key=lambda verse: verse["VOrder"])
     for verse in verses:
         verse["words"] = normalize(verse.get("Text")).split()
-    endings = analyze_endings(verses, primary)
+    endings = analyze_endings(verses, primary, sections)
     lines = []
     for verse in verses:
         if not verse["words"] or verse["Position"] == "Comment":
             continue
-        rhyme, radif = endings.get(verse["VOrder"], ("", ""))
-        suffix = normalize(primary.get("RhymeLetters")).replace(" ", "")
-        radif_length = len(radif.replace(" ", ""))
-        suffix = suffix[:-radif_length] if radif_length else suffix
+        rhyme, radif, suffix = endings.get(verse["VOrder"], ("", "", ""))
         line = [verse.get("CoupletIndex"), verse["Text"]]
         if rhyme:
             line.extend([rhyme, radif, suffix])
