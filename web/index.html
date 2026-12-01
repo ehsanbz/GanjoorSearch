@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="جست‌وجوی متن، ردیف و قافیه در اشعار گنجور">
+  <title>شعرجو | جست‌وجوی گنجور</title>
+  <link rel="stylesheet" href="./style.css">
+  <script type="module" src="./app.js"></script>
+</head>
+<body>
+  <header class="masthead">
+    <div class="wrap"><a class="wordmark" href="./">شعرجو</a><a href="https://ganjoor.net/">منبع داده · گنجور</a></div>
+  </header>
+  <main class="wrap">
+    <section class="intro">
+      <h1>جست‌وجو در شعر گنجور</h1>
+      <p>واژه‌ای در متن، ردیف یا قافیهٔ یک بیت پیدا کن.</p>
+    </section>
+    <form id="search">
+      <div class="query-row">
+        <label><span>واژه یا عبارت</span><input name="query" type="search" maxlength="160" placeholder="مثلاً آفتاب"></label>
+        <label><span>محل جست‌وجو</span><select name="scope">
+          <option value="text">متن مصراع</option><option value="both">ردیف یا قافیه</option>
+          <option value="radif">فقط ردیف</option><option value="rhyme">فقط قافیه</option><option value="end">پایان مصراع</option>
+        </select></label>
+        <button id="submit" disabled>جست‌وجو</button>
+      </div>
+      <div class="filters">
+        <label><span>شاعر</span><select name="poet"><option value="">همهٔ شاعران</option></select></label>
+        <label><span>قالب</span><select name="form"><option value="">همهٔ قالب‌ها</option></select></label>
+        <label><span>روش تطبیق</span><select name="mode">
+          <option value="phrase">عبارت دقیق</option><option value="all">همهٔ واژه‌ها</option>
+          <option value="any">یکی از واژه‌ها</option><option value="near">واژه‌های نزدیک</option>
+        </select></label>
+        <label id="distance" hidden><span>حداکثر فاصله</span><input name="distance" type="number" min="0" max="20" value="3"></label>
+      </div>
+      <details>
+        <summary>شرط‌های ترکیبی و وزن</summary>
+        <div class="filters">
+          <label><span>واژهٔ قافیه</span><input name="rhyme" maxlength="80" placeholder="آفتاب"></label>
+          <label><span>عبارت ردیف</span><input name="radif" maxlength="80" placeholder="کجا"></label>
+          <label><span>متن همان بیت</span><input name="body" maxlength="120" placeholder="چراغ"></label>
+          <label><span>پایان آوایی قافیه</span><input name="suffix" maxlength="30" placeholder="ـاب"></label>
+          <label><span>وزن</span><input name="metre" maxlength="120" placeholder="مفاعیلن"></label>
+        </div>
+        <p class="note">ردیف و قافیه استنباطی‌اند. پایان آوایی بر پایهٔ املای قافیه و حروف هم‌آوا تطبیق داده می‌شود.</p>
+      </details>
+    </form>
+    <div class="examples" aria-label="نمونه‌های جست‌وجو">
+      <button type="button" class="example" data-example="rhyme" disabled>آفتاب در قافیه</button>
+      <button type="button" class="example" data-example="radif" disabled>کجا در ردیف</button>
+      <button type="button" class="example" data-example="combined" disabled>قافیهٔ «ـاب» با ردیف «کجا»</button>
+    </div>
+    <section class="results" aria-label="نتایج">
+      <p id="status" role="status">در حال بارگیری فهرست شاعران…</p>
+      <ol id="results"></ol>
+      <button type="button" id="more" hidden>نتیجه‌های بیشتر</button>
+    </section>
+  </main>
+  <footer class="wrap"><a href="https://github.com/ehsanbz/ganjoor-data">داده‌های گنجور</a><span id="count"></span></footer>
+</body>
+</html>

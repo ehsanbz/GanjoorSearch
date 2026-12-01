@@ -1,0 +1,43 @@
+name: Publish GanjoorSearch
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ganjoor-search-pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/configure-pages@v5
+      - name: Fetch the pinned Ganjoor snapshot
+        run: curl --fail --location --retry 3 https://codeload.github.com/ehsanbz/ganjoor-data/zip/e757f2c8473cc5d09e801a5b987f0c8d34383fd1 --output ganjoor-data.zip
+      - name: Verify the position filters
+        run: python verify_pages.py ganjoor-data.zip
+      - name: Build the searchable corpus
+        run: python export_pages.py ganjoor-data.zip dist
+      - uses: actions/upload-pages-artifact@v4
+        with:
+          path: dist
+
+  deploy:
+    runs-on: ubuntu-latest
+    needs: build
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

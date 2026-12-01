@@ -1,0 +1,127 @@
+import { prepare } from "./engine.js";
+
+const form = document.querySelector("#search");
+const status = document.querySelector("#status");
+const more = document.querySelector("#more");
+const output = document.querySelector("#results");
+const examples = {
+  rhyme: { query: "آفتاب", scope: "rhyme" },
+  radif: { query: "کجا", scope: "radif" },
+  combined: { suffix: "ـاب", radif: "کجا" },
+};
+const labels = {
+  Ghazal: "غزل", Ghaside: "قصیده", Ghete: "قطعه", Robaee: "رباعی",
+  Dobeyti: "دوبیتی", Masnavi: "مثنوی", Generic: "سایر", TarkibBand: "ترکیب‌بند",
+  TarjeeBand: "ترجیع‌بند", MultiBand: "چندبندی", Mosammat: "مسمط",
+  Mostazad: "مستزاد", RobaeeMostazad: "رباعی مستزاد",
+};
+const number = new Intl.NumberFormat("fa");
+let worker;
+let catalog;
+
+function render(result) {
+  const item = document.createElement("li");
+  const heading = document.createElement("h2");
+  const link = document.createElement("a");
+  link.textContent = result.title;
+  link.href = new URL("https://ganjoor.net" + result.url);
+  heading.append(link);
+  item.append(heading);
+  for (const [index, line] of result.group.entries()) {
+    const verse = document.createElement("p");
+    verse.className = result.hits[index] ? "verse match" : "verse";
+    verse.textContent = line.original;
+    item.append(verse);
+  }
+  const details = new Set();
+  for (const [index, line] of result.group.entries()) {
+    if (!result.hits[index] || !line.rhyme) continue;
+    details.add(`قافیهٔ استنباطی: ${line.rhyme}`);
+    if (line.radif) details.add(`ردیف استنباطی: ${line.radif}`);
+  }
+  if (result.metre) details.add(result.metre);
+  if (details.size) {
+    const metadata = document.createElement("p");
+    metadata.className = "metadata";
+    metadata.textContent = [...details].join(" · ");
+    item.append(metadata);
+  }
+  output.append(item);
+}
+
+function updateMode() {
+  const end = form.elements.scope.value === "end";
+  const mode = form.elements.mode;
+  mode.disabled = end;
+  document.querySelector("#distance").hidden = end || mode.value !== "near";
+}
+
+function start() {
+  if (!catalog) return;
+  const filter = Object.fromEntries(new FormData(form));
+  filter.mode ??= "phrase";
+  filter.distance = Number(filter.distance);
+  const data = prepare(filter);
+  if (!data.tokens.length && !data.rhyme && !data.radif && !data.suffix && !data.body) {
+    status.textContent = "واژه یا یکی از شرط‌های متنی را وارد کن.";
+    return;
+  }
+  if (data.mode === "near" && data.tokens.length < 2) {
+    status.textContent = "برای جست‌وجوی مجاورت دست‌کم دو واژه وارد کن.";
+    return;
+  }
+  const files = catalog.poets.filter(poet => !filter.poet || String(poet.id) === filter.poet)
+    .flatMap(poet => poet.files);
+  worker?.terminate();
+  output.replaceChildren();
+  more.hidden = true;
+  status.textContent = "در حال جست‌وجو…";
+  worker = new Worker("./worker.js", { type: "module" });
+  worker.onmessage = ({ data: message }) => {
+    if (message.type === "progress") {
+      status.textContent = `در حال بررسی بخش ${number.format(message.scanned + 1)} از ${number.format(message.total)}…`;
+    } else if (message.type === "page") {
+      message.page.forEach(render);
+      more.hidden = !message.more;
+      more.disabled = false;
+      status.textContent = output.children.length
+        ? `${number.format(output.children.length)} بیت نمایش داده شد${message.more ? "" : " · پایان نتایج"}`
+        : "بیتی با این شرط‌ها پیدا نشد.";
+    } else {
+      status.textContent = "بخشی از داده بارگیری نشد. دوباره جست‌وجو کن.";
+    }
+  };
+  worker.onerror = () => { status.textContent = "جست‌وجو اجرا نشد. دوباره امتحان کن."; };
+  worker.postMessage({ type: "search", files, filter });
+}
+
+form.addEventListener("submit", event => { event.preventDefault(); start(); });
+form.addEventListener("change", updateMode);
+more.addEventListener("click", () => {
+  more.disabled = true;
+  status.textContent = "در حال یافتن نتیجه‌های بیشتر…";
+  worker.postMessage({ type: "more" });
+});
+for (const button of document.querySelectorAll(".example")) {
+  button.addEventListener("click", () => {
+    form.reset();
+    form.elements.poet.value = String(catalog.poets.find(poet => poet.name === "حافظ")?.id ?? "");
+    for (const [key, value] of Object.entries(examples[button.dataset.example])) form.elements[key].value = value;
+    form.querySelector("details").open = button.dataset.example === "combined";
+    updateMode();
+    start();
+  });
+}
+
+try {
+  const response = await fetch("./data/catalog.json");
+  if (!response.ok) throw new Error(`HTTP ${response.status}`);
+  catalog = await response.json();
+  for (const poet of catalog.poets) form.elements.poet.append(new Option(poet.name, poet.id));
+  for (const value of catalog.forms) form.elements.form.append(new Option(labels[value] ?? value, value));
+  document.querySelector("#count").textContent = `${number.format(catalog.count)} شعر در نمایه`;
+  for (const button of document.querySelectorAll("#submit, .example")) button.disabled = false;
+  status.textContent = "";
+} catch {
+  status.textContent = "فهرست داده در دسترس نیست.";
+}

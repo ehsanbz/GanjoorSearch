@@ -1,0 +1,5 @@
+__pycache__/
+ganjoor-data.zip
+ganjoor.sqlite
+ganjoor.sqlite-*.building*
+dist/
