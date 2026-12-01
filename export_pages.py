@@ -58,7 +58,7 @@ def export(archive, output):
             if not batch:
                 return
             entry = catalog[active]
-            name = f"v2-{entry['id']}-{len(entry['files'])}.gz"
+            name = f"v3-{entry['id']}-{len(entry['files'])}.gz"
             (assets / name).write_bytes(gzip.compress(b"[" + b",".join(batch) + b"]", compresslevel=5, mtime=0))
             entry["files"].append(name)
             batch.clear()

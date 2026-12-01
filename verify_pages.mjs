@@ -2,7 +2,8 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { findInPoem, prepare } from "./web/engine.js";
 
-const [first, second, multiword, masnavi, compound, rubai, aaba, masnaviAb] = JSON.parse(readFileSync(0, "utf8"));
+const [first, second, multiword, masnavi, compound, rubai, aaba, masnaviAb, rumi, abdullah, ahli] =
+  JSON.parse(readFileSync(0, "utf8"));
 const query = (poem, filters) => [...findInPoem(poem, prepare({
   query: "", scope: "text", mode: "phrase", distance: 1, ...filters,
 }))];
@@ -24,6 +25,17 @@ assert.equal(query(masnavi, { query: "شکایت", scope: "rhyme", radif: "می�
 assert.equal(query(masnavi, { rhyme: "اشتیاق", suffix: "ـاق", body: "فراق" }).length, 1);
 assert.equal(query(masnavi, { rhyme: "اشتیاق", suffix: "ـاق", body: "وصل" }).length, 0);
 assert.equal(query(compound, { query: "آن", scope: "rhyme" }).length, 0);
+assert.equal(query(compound, { query: "آن", scope: "both", mode: "any" }).length, 0);
+assert.equal(query(compound, { query: "آن", scope: "end" }).length, 0);
+assert.equal(query(compound, { query: "آن", scope: "text" }).length, 1);
+assert.deepEqual(query(compound, { query: "است آن", scope: "rhyme" })[0].hits, [false, true]);
+assert.equal(query(compound, { rhyme: "است آن", radif: "را", suffix: "ـستان", body: "غلام" }).length, 1);
+assert.equal(query(rumi, { query: "قند آن", scope: "rhyme" }).length, 1);
+assert.equal(query(rumi, { query: "آن", scope: "both" }).length, 0);
+assert.equal(query(abdullah, { query: "رنگ ها", scope: "rhyme" }).length, 1);
+assert.equal(query(abdullah, { query: "ها", scope: "rhyme" }).length, 0);
+assert.equal(query(ahli, { query: "خونریز تر", scope: "rhyme" }).length, 1);
+assert.equal(query(ahli, { query: "تر", scope: "rhyme" }).length, 0);
 assert.equal(query(compound, { query: "مستان", scope: "rhyme" }).length, 1);
 assert.equal(query(rubai, { query: "عذاب", scope: "rhyme" }).length, 1);
 assert.equal(query(rubai, { query: "آب", scope: "rhyme", suffix: "ـآب" }).length, 1);
@@ -36,4 +48,4 @@ assert.deepEqual(query(second, { query: "ببین تفاوت", scope: "start-lin
 assert.equal(query(second, { query: "ببین تفاوت", scope: "start-couplet" }).length, 0);
 assert.equal(query(second, { query: "شراب ناب", scope: "start-line" }).length, 0);
 assert.equal(query(second, { query: "صلا", scope: "start-line" }).length, 0);
-console.log("29 Ganjoor position and query checks passed.");
+console.log("40 Ganjoor position and query checks passed.");

@@ -54,11 +54,10 @@ export function* findInPoem(poem, filter) {
         const phrase = tokens.join(" ");
         return positions.has(line.position) && (` ${line.text} `.startsWith(` ${phrase} `) || !phrase);
       }
-      if (scope === "rhyme" || scope === "radif") {
-        return Boolean(line[scope]) && matches(line[scope], tokens, mode, distance);
-      }
-      if (scope === "both") return ["rhyme", "radif"].some(key =>
-        line[key] && matches(line[key], tokens, mode, distance));
+      if (scope === "rhyme") return Boolean(line.rhyme) && (!tokens.length || line.rhyme === tokens.join(" "));
+      if (scope === "radif") return Boolean(line.radif) && matches(line.radif, tokens, mode, distance);
+      if (scope === "both") return (line.rhyme && (!tokens.length || line.rhyme === tokens.join(" "))) ||
+        (line.radif && matches(line.radif, tokens, mode, distance));
       return matches(line.text, tokens, mode, distance);
     });
     if (hits.some(Boolean)) yield { title, url, form, metre, group, hits };

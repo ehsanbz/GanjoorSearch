@@ -1,4 +1,4 @@
-import { prepare } from "./engine.js?v=2";
+import { prepare } from "./engine.js?v=3";
 
 const form = document.querySelector("#search");
 const status = document.querySelector("#status");
@@ -50,7 +50,7 @@ function render(result) {
 }
 
 function updateMode() {
-  const anchored = ["start-couplet", "start-line", "end"].includes(form.elements.scope.value);
+  const anchored = ["start-couplet", "start-line", "end", "rhyme"].includes(form.elements.scope.value);
   const mode = form.elements.mode;
   mode.disabled = anchored;
   document.querySelector("#distance").hidden = anchored || mode.value !== "near";
@@ -76,7 +76,7 @@ function start() {
   output.replaceChildren();
   more.hidden = true;
   status.textContent = "در حال جست‌وجو…";
-  worker = new Worker("./worker.js?v=2", { type: "module" });
+  worker = new Worker("./worker.js?v=3", { type: "module" });
   worker.onmessage = ({ data: message }) => {
     if (message.type === "progress") {
       status.textContent = `در حال بررسی بخش ${number.format(message.scanned + 1)} از ${number.format(message.total)}…`;
@@ -114,7 +114,7 @@ for (const button of document.querySelectorAll(".example")) {
 }
 
 try {
-  const response = await fetch("./data/catalog.json?v=2");
+  const response = await fetch("./data/catalog.json?v=3");
   if (!response.ok) throw new Error(`HTTP ${response.status}`);
   catalog = await response.json();
   for (const poet of catalog.poets) form.elements.poet.append(new Option(poet.name, poet.id));

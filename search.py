@@ -32,6 +32,26 @@ def rhyme_spelling(word):
     return word.replace("آ", "ا")
 
 
+def compound_rhyme(words, suffix):
+    """Find the shortest ending whose recorded rhyme spans word boundaries."""
+    if not words or len(suffix) < 3 or len(words[-1]) >= len(suffix):
+        return None
+    ending = rhyme_spelling(words[-1])
+    for index in range(len(words) - 2, -1, -1):
+        ending = rhyme_spelling(words[index]) + ending
+        if len(ending) >= len(suffix):
+            return " ".join(words[index:]) if ending.endswith(suffix) else None
+    return None
+
+
+def match_compound(words, radif, suffix):
+    size = len(radif)
+    if size and tuple(words[-size:]) != radif:
+        return None
+    phrase = compound_rhyme(words[:-size] if size else words, suffix)
+    return (phrase, " ".join(radif), suffix) if phrase else None
+
+
 def split_ending(words, size, suffix, *, minimum_relaxed=2, reject_compound=False):
     if len(words) <= size:
         return None
@@ -47,7 +67,7 @@ def split_ending(words, size, suffix, *, minimum_relaxed=2, reject_compound=Fals
         return word, radif, rhyme_suffix
     # Ganjoor occasionally records extra letters from just one rhyme word.
     # A recorded ending spanning two words cannot be assigned to the last word alone.
-    if reject_compound and len(before) > 1 and rhyme_spelling("".join(before[-2:])).endswith(rhyme_suffix):
+    if reject_compound and compound_rhyme(before, rhyme_suffix):
         return None
     for length in range(min(len(comparable), len(rhyme_suffix) - 1), minimum_relaxed - 1, -1):
         if comparable.endswith(rhyme_suffix[-length:]):
@@ -141,15 +161,23 @@ def analyze_endings(verses, section, sections=()):
             shared = min((match[2] for match in matching.values()), key=len)
             endings = {order: (word, " ".join(radif), shared) for order, (word, _, _) in matching.items()}
             endings.update({order: (match[0], "", suffix) for order, match in attached.items()})
-            if form in {"Robaee", "Dobeyti"} and len(verses) == 4:
-                # The third line can rhyme too. Require the established ending.
-                for verse in verses:
-                    if verse["Position"] != "Right" or verse.get("CoupletIndex") == opening:
-                        continue
+            optional = [
+                verse for verse in verses if verse["Position"] == "Right" and verse.get("CoupletIndex") != opening
+            ] if form in {"Robaee", "Dobeyti"} and len(verses) == 4 else []
+            # Only recover compounds once other rhyme words establish the ending.
+            for verse in [*evidence, *optional]:
+                order = verse["VOrder"]
+                if order in endings:
+                    continue
+                compound = match_compound(verse["words"], radif, shared)
+                if compound:
+                    endings[order] = compound
+                elif verse in optional:
+                    # The third line can rhyme too. Require the established ending.
                     match = split_ending(verse["words"], size, shared + rhyme_spelling("".join(radif)),
                                          minimum_relaxed=len(shared), reject_compound=True)
                     if match and match[1] == radif and match[2] == shared:
-                        endings[verse["VOrder"]] = match[0], " ".join(radif), shared
+                        endings[order] = match[0], " ".join(radif), shared
             return endings
     return {}
 
@@ -250,6 +278,12 @@ def search(db, query, scope, mode, poet="", form="", metre="", limit=20, offset=
     match = f"{SCOPES[scope]} : ({expression})"
     clauses = ["words MATCH ?"]
     params = [match]
+    if scope == "rhyme":
+        clauses.append("words.rhyme = ?")
+        params.append(normalized)
+    if scope == "rhyme-or-radif":
+        clauses.append("(words.rhyme = ? OR words.rowid IN (SELECT rowid FROM words WHERE words MATCH ?))")
+        params.extend([normalized, f"radif : ({expression})"])
     if scope in {"start-couplet", "start-line"}:
         clauses.append("(words.body = ? OR words.body LIKE ?)")
         params.extend([normalized, normalized + " %"])

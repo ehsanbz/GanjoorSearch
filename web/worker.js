@@ -1,4 +1,4 @@
-import { findInPoem, prepare } from "./engine.js?v=2";
+import { findInPoem, prepare } from "./engine.js?v=3";
 
 async function* results(files, filter, progress) {
   for (const [index, name] of files.entries()) {

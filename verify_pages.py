@@ -48,7 +48,8 @@ if __name__ == "__main__":
     cases = json.loads((ROOT / "rhyme_cases.json").read_text(encoding="utf-8"))
     examples = ("/hafez/ghazal/sh1", "/hafez/ghazal/sh2", "/abolhasan/divan/ghazal/sh23",
                 "/moulavi/masnavi/daftar1/sh1", "/khayyam/robaee/sh4", "/khayyam/robaee/sh6",
-                "/khayyam/robaee/sh14", "/moulavi/masnavi/daftar1/sh3")
+                "/khayyam/robaee/sh14", "/moulavi/masnavi/daftar1/sh3", "/moulavi/shams/robaeesh/sh755",
+                "/abdullah/robaee/sh87", "/ahli/divan/ghazal/sh818")
     with ZipFile(sys.argv[1]) as archive:
         poems = load_poems(archive, dict.fromkeys([*cases, *examples]))
     totals, failures = audit(poems, cases)
