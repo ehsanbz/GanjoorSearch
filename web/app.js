@@ -4,6 +4,7 @@ const form = document.querySelector("#search");
 const status = document.querySelector("#status");
 const total = document.querySelector("#result-total");
 const progress = document.querySelector("#search-progress");
+const stopSearch = document.querySelector("#stop-search");
 const more = document.querySelector("#more");
 const retry = document.querySelector("#retry");
 const output = document.querySelector("#results");
@@ -146,11 +147,13 @@ function start() {
   } catch {
     worker = undefined;
     progress.hidden = true;
+    stopSearch.hidden = true;
     total.textContent = "";
     status.textContent = "جست‌وجو اجرا نشد. دوباره امتحان کن.";
     return;
   }
   progress.hidden = false;
+  stopSearch.hidden = false;
   worker = active;
   active.onmessage = ({ data: message }) => {
     if (worker !== active) return;
@@ -162,6 +165,7 @@ function start() {
     } else if (message.type === "total") {
       totalState = message;
       renderTotal();
+      stopSearch.hidden = progress.hidden && message.complete;
     } else if (message.type === "result") {
       render(message.result);
       exportControls.hidden = false;
@@ -176,6 +180,7 @@ function start() {
       if (!totalState && !message.more) {
         totalState = { found: count, complete: true, missing: message.failed };
       }
+      stopSearch.hidden = Boolean(totalState?.complete);
       renderTotal();
       if (message.failed) {
         const missing = `${number.format(message.failed)} بخش بارگیری نشد.`;
@@ -187,6 +192,7 @@ function start() {
         : "بیتی با این شرط‌ها پیدا نشد.";
     } else if (message.type === "error") {
       progress.hidden = true;
+      stopSearch.hidden = true;
       if (!totalState?.complete) total.textContent = "شمارش کل یافته‌ها انجام نشد.";
       status.textContent = "جست‌وجو کامل نشد. دوباره جست‌وجو کن.";
     }
@@ -194,6 +200,7 @@ function start() {
   active.onerror = () => {
     if (worker !== active) return;
     progress.hidden = true;
+    stopSearch.hidden = true;
     if (!totalState?.complete) total.textContent = "شمارش کل یافته‌ها انجام نشد.";
     status.textContent = "جست‌وجو اجرا نشد. دوباره امتحان کن.";
   };
@@ -202,10 +209,24 @@ function start() {
 
 form.addEventListener("submit", event => { event.preventDefault(); start(); });
 form.addEventListener("change", updateMode);
+stopSearch.addEventListener("click", () => {
+  worker?.terminate();
+  worker = undefined;
+  progress.hidden = true;
+  stopSearch.hidden = true;
+  more.hidden = true;
+  retry.hidden = true;
+  const count = output.children.length;
+  status.textContent = count
+    ? `جست‌وجو متوقف شد · ${number.format(count)} بیت نمایش داده شد`
+    : "جست‌وجو متوقف شد.";
+  if (!totalState?.complete) total.textContent = "شمارش کل متوقف شد.";
+});
 more.addEventListener("click", () => {
   more.disabled = true;
   status.textContent = "";
   progress.hidden = false;
+  stopSearch.hidden = false;
   worker.postMessage({ type: "more" });
 });
 exportButton.addEventListener("click", () => {
@@ -270,6 +291,7 @@ retry.addEventListener("click", () => {
   status.textContent = "";
   progress.removeAttribute("value");
   progress.hidden = false;
+  stopSearch.hidden = false;
   worker.postMessage({ type: "retry" });
 });
 for (const button of document.querySelectorAll(".example")) {

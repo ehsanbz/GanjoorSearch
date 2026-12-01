@@ -6,7 +6,7 @@
   <meta name="description" content="جست‌وجوی متن، ردیف و قافیه در اشعار گنجور">
   <title>شعرجو | جست‌وجوی گنجور</title>
   <link rel="stylesheet" href="./style.css?v=4">
-  <script type="module" src="./app.js?v=12"></script>
+  <script type="module" src="./app.js?v=13"></script>
 </head>
 <body>
   <header class="masthead">
@@ -59,6 +59,7 @@
     <section class="results" aria-label="نتایج">
       <p id="status" role="status">در حال بارگیری فهرست شاعران…</p>
       <p id="result-total"></p>
+      <button type="button" id="stop-search" hidden>توقف جست‌وجو</button>
       <div id="export-controls" hidden>
         <label><span>قالب خروجی</span><select id="export-format">
           <option value="xlsx">Excel (.xlsx)</option><option value="csv">CSV (.csv)</option>
