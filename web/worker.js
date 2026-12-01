@@ -98,27 +98,65 @@ function csvRow(values) {
   }).join(",") + "\r\n";
 }
 
-async function exportMatches({ files, filter, poets }) {
+async function exportMatches({ files, filter, poets, format = "csv" }) {
   const criteria = prepare(filter);
   const failed = [];
-  const parts = ["\uFEFF", csvRow(["شاعر", "عنوان شعر", "لینک شعر", "بیت نتیجه", "بیت قبل", "بیت بعد"])];
+  const headers = ["شاعر", "عنوان شعر", "لینک شعر", "بیت نتیجه", "بیت قبل", "بیت بعد"];
+  const parts = [];
+  const escapeHtml = value => value.replace(/[&<>"]/gu, char => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[char]);
+  const escapeMarkdown = value => escapeHtml(value).replace(/[\\`*_{}\[\]#|!~]/gu, "\\$&");
+  const XLSX = format === "xlsx" ? await import("./sheetjs-0.20.3.mjs") : null;
+  const book = XLSX?.utils.book_new();
+  let sheet;
+  let sheetRows = 0;
+  function addSheet() {
+    sheet = XLSX.utils.aoa_to_sheet([headers], { dense: true });
+    sheet["!cols"] = [20, 35, 40, 50, 50, 50].map(wch => ({ wch }));
+    XLSX.utils.book_append_sheet(book, sheet, `یافته‌ها ${book.SheetNames.length + 1}`);
+    sheetRows = 1;
+  }
+  if (XLSX) addSheet();
+  if (format === "csv") parts.push("\uFEFF", csvRow(headers));
+  if (format === "md") parts.push("# یافته‌های شعرجو\n\n");
+  if (format === "pdf") parts.push(`<!doctype html><html lang="fa" dir="rtl"><meta charset="utf-8">
+<title>یافته‌های شعرجو</title><style>body{font-family:Tahoma,Arial,sans-serif;line-height:1.6;margin:1.5rem}
+article{break-inside:avoid;border-bottom:1px solid #ccc;padding:.75rem 0}p{white-space:pre-wrap;margin:.35rem 0}
+a{overflow-wrap:anywhere}@media print{button{display:none}}</style>
+<button type="button" onclick="window.print()">چاپ / ذخیره به‌صورت PDF</button><h1>یافته‌های شعرجو</h1>`);
   let rows = [];
   let count = 0;
+  function flush() {
+    if (XLSX) {
+      if (sheetRows + rows.length > 1048576) addSheet();
+      XLSX.utils.sheet_add_aoa(sheet, rows, { origin: -1 });
+      sheetRows += rows.length;
+    } else {
+      parts.push(new Blob(rows));
+    }
+    rows = [];
+  }
   for (const file of files) {
     const matches = results([file], criteria, () => {}, failed, new Map());
     for await (const match of matches) {
-      rows.push(csvRow([poets[file], match.title, "https://ganjoor.net" + match.url,
-        match.group.map(line => line.original).join("\n"), match.before.join("\n"), match.after.join("\n")]));
+      const values = [poets[file], match.title, "https://ganjoor.net" + match.url,
+        match.group.map(line => line.original).join("\n"), match.before.join("\n"), match.after.join("\n")];
+      if (format === "csv") rows.push(csvRow(values));
+      else if (format === "md") rows.push(`## ${escapeMarkdown(values[1])}\n\n${values.map((value, i) =>
+        `**${headers[i]}**\n\n${escapeMarkdown(value).replaceAll("\n", "  \n")}\n\n`).join("")}`);
+      else if (format === "pdf") rows.push(`<article><h2>${escapeHtml(values[1])}</h2><p>${escapeHtml(values[0])}</p>
+        <a href="${escapeHtml(values[2])}">${escapeHtml(values[2])}</a>${values.slice(3).map((value, i) =>
+          value ? `<p><b>${headers[i + 3]}</b>\n${escapeHtml(value)}</p>` : "").join("")}</article>`);
+      else rows.push(values);
       count++;
-      if (rows.length === 1000) {
-        parts.push(new Blob(rows));
-        rows = [];
-      }
+      if (rows.length === 1000) flush();
     }
     if (failed.length) throw new Error("Missing export data");
   }
-  parts.push(new Blob(rows));
-  self.postMessage({ type: "export-ready", count, file: new Blob(parts, { type: "text/csv;charset=utf-8" }) });
+  if (rows.length) flush();
+  if (XLSX) parts.push(XLSX.write(book, { type: "array", bookType: "xlsx", compression: true }));
+  const mime = { csv: "text/csv", md: "text/markdown", pdf: "text/html",
+    xlsx: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" };
+  self.postMessage({ type: "export-ready", count, file: new Blob(parts, { type: mime[format] + ";charset=utf-8" }) });
 }
 
 self.onmessage = async ({ data }) => {

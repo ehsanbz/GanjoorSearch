@@ -8,6 +8,8 @@ const more = document.querySelector("#more");
 const retry = document.querySelector("#retry");
 const output = document.querySelector("#results");
 const exportButton = document.querySelector("#export");
+const exportControls = document.querySelector("#export-controls");
+const exportFormat = document.querySelector("#export-format");
 const exportStatus = document.querySelector("#export-status");
 const examples = {
   rhyme: { query: "آفتاب", scope: "rhyme" },
@@ -25,6 +27,7 @@ let worker;
 let catalog;
 let exportWorker;
 let exportSearch;
+let printTab;
 let totalState;
 
 function renderTotal() {
@@ -122,9 +125,11 @@ function start() {
     .flatMap(poet => poet.files);
   exportWorker?.terminate();
   exportWorker = undefined;
+  printTab?.close();
+  printTab = undefined;
   exportSearch = { files, filter, poets: Object.fromEntries(catalog.poets.flatMap(poet =>
     poet.files.map(file => [file, poet.name]))) };
-  exportButton.hidden = true;
+  exportControls.hidden = true;
   exportButton.disabled = false;
   exportStatus.textContent = "";
   worker?.terminate();
@@ -159,7 +164,7 @@ function start() {
       renderTotal();
     } else if (message.type === "result") {
       render(message.result);
-      exportButton.hidden = false;
+      exportControls.hidden = false;
       renderTotal();
     } else if (message.type === "page") {
       progress.hidden = true;
@@ -204,24 +209,47 @@ more.addEventListener("click", () => {
   worker.postMessage({ type: "more" });
 });
 exportButton.addEventListener("click", () => {
+  const format = exportFormat.value;
+  if (format === "pdf") {
+    printTab = window.open("about:blank", "_blank");
+    if (!printTab) {
+      exportStatus.textContent = "برای خروجی PDF اجازهٔ باز شدن تب چاپ را بده.";
+      return;
+    }
+    printTab.opener = null;
+    printTab.document.body.textContent = "در حال آماده‌سازی PDF…";
+  }
   exportButton.disabled = true;
   exportStatus.textContent = "در حال آماده‌سازی همهٔ یافته‌ها…";
   const finish = message => {
+    printTab?.close();
+    printTab = undefined;
     exportWorker?.terminate();
     exportWorker = undefined;
     exportButton.disabled = false;
     exportStatus.textContent = message;
   };
   try {
-    const active = new Worker("./worker.js?v=11", { type: "module" });
+    const active = new Worker("./worker.js?v=12", { type: "module" });
     exportWorker = active;
     active.onmessage = ({ data }) => {
       if (exportWorker !== active) return;
       if (data.type === "export-ready") {
         const url = URL.createObjectURL(data.file);
+        if (format === "pdf") {
+          if (!printTab || printTab.closed) {
+            URL.revokeObjectURL(url);
+            finish("تب چاپ بسته شد. دوباره تلاش کن.");
+            return;
+          }
+          printTab.location.href = url;
+          printTab = undefined;
+          finish("در تب چاپ، «ذخیره به‌صورت PDF» را انتخاب کن.");
+          return;
+        }
         const link = document.createElement("a");
         link.href = url;
-        link.download = "ganjoor-results.csv";
+        link.download = `ganjoor-results.${format}`;
         link.click();
         setTimeout(() => URL.revokeObjectURL(url), 30000);
         finish(`${number.format(data.count)} یافته در فایل خروجی است.`);
@@ -232,7 +260,7 @@ exportButton.addEventListener("click", () => {
     active.onerror = () => {
       if (exportWorker === active) finish("خروجی کامل نشد. دوباره تلاش کن.");
     };
-    active.postMessage({ type: "export", ...exportSearch });
+    active.postMessage({ type: "export", format, ...exportSearch });
   } catch {
     finish("خروجی کامل نشد. دوباره تلاش کن.");
   }

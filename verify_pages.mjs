@@ -211,3 +211,21 @@ for (const neighbour of [...textResult.before, ...textResult.after]) {
   assert.ok(csv.includes(neighbour.replaceAll('"', '""')));
 }
 console.log("Excel-compatible export includes all matches and their adjacent verses.");
+const XLSX = await import("./web/sheetjs-0.20.3.mjs");
+for (const format of ["md", "pdf", "xlsx"]) {
+  await self.onmessage({ data: { type: "export", files: ["one"], filter, format, poets: { one: "حافظ" } } });
+  const result = messages.at(-1);
+  assert.equal(result.type, "export-ready");
+  assert.equal(result.count, 23);
+  if (format === "xlsx") {
+    const book = XLSX.read(await result.file.arrayBuffer());
+    const rows = XLSX.utils.sheet_to_json(book.Sheets[book.SheetNames[0]], { header: 1 });
+    assert.equal(rows.length, 24);
+    assert.equal(rows[1][0], "حافظ");
+    assert.deepEqual(rows[1].slice(4), [textResult.before.join("\n"), textResult.after.join("\n")]);
+  } else {
+    const document = await result.file.text();
+    assert.equal(document.split("https://ganjoor.net" + second[1]).length - 1, format === "pdf" ? 46 : 23);
+    assert.ok(document.includes("بیت قبل") && document.includes("بیت بعد"));
+  }
+}
