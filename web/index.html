@@ -5,8 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="جست‌وجوی متن، ردیف و قافیه در اشعار گنجور">
   <title>شعرجو | جست‌وجوی گنجور</title>
-  <link rel="stylesheet" href="./style.css?v=7">
-  <script type="module" src="./app.js?v=17"></script>
+  <link rel="stylesheet" href="./style.css?v=8">
+  <script type="module" src="./app.js?v=18"></script>
 </head>
 <body>
   <header class="masthead">
@@ -20,26 +20,36 @@
     <form id="search">
       <div class="query-row">
         <label><span>واژه یا عبارت</span><input name="query" type="search" maxlength="160" placeholder="مثلاً آفتاب"></label>
+        <div class="search-actions"><button id="submit" disabled>جست‌وجو</button><button type="button" id="stop-search" disabled>توقف جست‌وجو</button></div>
+      </div>
+      <div class="filters primary-filters">
         <label><span>محل جست‌وجو</span><select name="scope">
           <option value="text">متن مصراع</option><option value="start-couplet">آغاز بیت</option>
           <option value="start-line">آغاز مصراع</option><option value="both">ردیف یا قافیه</option>
           <option value="radif">فقط ردیف</option><option value="rhyme">فقط قافیه</option><option value="end">پایان مصراع</option>
         </select></label>
-        <div class="search-actions"><button id="submit" disabled>جست‌وجو</button><button type="button" id="stop-search" disabled>توقف جست‌وجو</button></div>
-      </div>
-      <div class="filters">
+        <div class="filter-picker"><span id="form-label">قالب</span>
+          <details id="form-picker" class="picker">
+            <summary aria-labelledby="form-label form-selection"><span id="form-selection">همهٔ قالب‌ها</span></summary>
+            <div class="picker-options" role="group" aria-labelledby="form-label"></div>
+          </details>
+        </div>
+        <div class="filter-picker"><span id="poet-label">شاعر</span>
+          <details id="poet-picker" class="picker">
+            <summary aria-labelledby="poet-label poet-selection"><span id="poet-selection">همهٔ شاعران</span></summary>
+            <div class="picker-options" role="group" aria-labelledby="poet-label"></div>
+          </details>
+        </div>
         <label><span>تطبیق واژه</span><select name="wordMatch">
           <option value="whole">واژهٔ کامل</option><option value="partial">بخشی از واژه</option>
         </select></label>
-        <label><span>شاعر</span><select name="poet"><option value="">همهٔ شاعران</option></select></label>
-        <label><span>قالب</span><select name="form"><option value="">همهٔ قالب‌ها</option></select></label>
         <label><span>روش تطبیق</span><select name="mode">
           <option value="phrase">عبارت پیوسته</option><option value="all">همهٔ واژه‌ها</option>
           <option value="any">یکی از واژه‌ها</option><option value="near">واژه‌های نزدیک</option>
         </select></label>
         <label id="distance" hidden><span>حداکثر فاصله</span><input name="distance" type="number" min="0" max="20" value="3"></label>
       </div>
-      <details>
+      <details id="advanced">
         <summary>شرط‌های ترکیبی و وزن</summary>
         <div class="filters">
           <label><span>واژه یا عبارت قافیه</span><input name="rhyme" maxlength="80" placeholder="آفتاب یا است آن"></label>
@@ -82,7 +92,7 @@
       </ul>
       <h3>شاعر، قالب و شرط‌های ترکیبی</h3>
       <ul>
-        <li><strong>شاعر</strong> جست‌وجو را به آثار یک شاعر محدود می‌کند. <strong>قالب</strong> جست‌وجو را به غزل، رباعی، مثنوی یا قالب انتخابی محدود می‌کند. نمونهٔ <button type="button" class="guide-example" data-example="poetForm" disabled>«دل» در رباعی‌های خیام</button></li>
+        <li>در فهرست‌های <strong>شاعر</strong> و <strong>قالب</strong> می‌توانی چند گزینه را هم‌زمان علامت بزنی. اگر فهرستی بدون انتخاب باشد، همهٔ گزینه‌های آن جست‌وجو می‌شوند. نمونهٔ <button type="button" class="guide-example" data-example="poetForm" disabled>«دل» در رباعی‌های خیام</button></li>
         <li>در <strong>شرط‌های ترکیبی</strong> برای قافیه، ردیف و متن بیت می‌توانی عبارت‌های جداگانه وارد کنی. همهٔ کادرهای پرشده باید در همان بیت تطبیق داشته باشند. قافیه و ردیف باید در یک مصراع باشند و شرط <strong>متن همان بیت</strong> می‌تواند در هر یک از دو مصراع برقرار باشد. در نمونهٔ <button type="button" class="guide-example" data-example="threeConditions" disabled>«آفتاب» در قافیه، «کجا» در ردیف و «چراغ» در متن بیت</button>، کادر عبارت اصلی خالی می‌ماند.</li>
         <li><strong>پایان آوایی قافیه</strong> پایان قافیه را با توجه به املا و حروف هم‌آوا می‌سنجد. نمونهٔ <button type="button" class="guide-example" data-example="suffix" disabled>پایان آوایی «ـستان»</button> می‌تواند «مستان» و «است آن» را پیدا کند. تشخیص قافیه و ردیف استنباطی است.</li>
         <li><strong>وزن</strong> جست‌وجو را به شعرهایی با وزن انتخابی محدود می‌کند. بخشی از نام وزن کافی است. نمونهٔ <button type="button" class="guide-example" data-example="metre" disabled>«دل» در شعرهایی با وزن شامل «مفاعیلن»</button></li>

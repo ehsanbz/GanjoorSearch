@@ -1,4 +1,4 @@
-import { prepare } from "./engine.js?v=7";
+import { prepare } from "./engine.js?v=8";
 
 const form = document.querySelector("#search");
 const status = document.querySelector("#status");
@@ -15,6 +15,10 @@ const exportStatus = document.querySelector("#export-status");
 const openExport = document.querySelector("#open-export");
 const searchGuide = document.querySelector("#search-guide");
 const exampleButtons = searchGuide.querySelectorAll("[data-example]");
+const pickers = [
+  { field: "poets", panel: document.querySelector("#poet-picker"), empty: "همهٔ شاعران" },
+  { field: "forms", panel: document.querySelector("#form-picker"), empty: "همهٔ قالب‌ها" },
+];
 const examples = {
   rhyme: { poet: "حافظ", query: "آفتاب", scope: "rhyme" },
   radif: { poet: "حافظ", query: "کجا", scope: "radif" },
@@ -136,9 +140,36 @@ function updateMode() {
   document.querySelector("#distance").hidden = anchored || mode.value !== "near";
 }
 
+function addPickerOptions({ field, panel }, options) {
+  const fragment = document.createDocumentFragment();
+  for (const [value, name] of options) {
+    const label = document.createElement("label");
+    const input = document.createElement("input");
+    input.type = "checkbox";
+    input.name = field;
+    input.value = value;
+    label.append(input, name);
+    fragment.append(label);
+  }
+  panel.querySelector(".picker-options").append(fragment);
+}
+
+function updatePickers() {
+  for (const { panel, empty } of pickers) {
+    const selected = [...panel.querySelectorAll("input:checked")];
+    const names = selected.map(input => input.parentElement.textContent).join("، ");
+    const summary = panel.querySelector("summary span");
+    summary.textContent = names || empty;
+    summary.title = names;
+  }
+}
+
 function start() {
   if (!catalog) return;
-  const filter = Object.fromEntries(new FormData(form));
+  const values = new FormData(form);
+  const filter = Object.fromEntries(values);
+  filter.poets = values.getAll("poets");
+  filter.forms = values.getAll("forms");
   filter.mode ??= "phrase";
   filter.distance = Number(filter.distance);
   const data = prepare(filter);
@@ -150,7 +181,7 @@ function start() {
     status.textContent = "برای جست‌وجوی مجاورت دست‌کم دو واژه وارد کن.";
     return;
   }
-  const files = catalog.poets.filter(poet => !filter.poet || String(poet.id) === filter.poet)
+  const files = catalog.poets.filter(poet => !filter.poets.length || filter.poets.includes(String(poet.id)))
     .flatMap(poet => poet.files);
   exportWorker?.terminate();
   exportWorker = undefined;
@@ -170,7 +201,7 @@ function start() {
   progress.removeAttribute("value");
   let active;
   try {
-    active = new Worker("./worker.js?v=10", { type: "module" });
+    active = new Worker("./worker.js?v=14", { type: "module" });
   } catch {
     worker = undefined;
     progress.hidden = true;
@@ -234,7 +265,15 @@ function start() {
 }
 
 form.addEventListener("submit", event => { event.preventDefault(); start(); });
-form.addEventListener("change", updateMode);
+form.addEventListener("change", () => {
+  updateMode();
+  updatePickers();
+});
+document.addEventListener("click", event => {
+  for (const { panel } of pickers) {
+    if (!panel.contains(event.target)) panel.open = false;
+  }
+});
 stopSearch.addEventListener("click", () => {
   worker?.terminate();
   worker = undefined;
@@ -260,13 +299,19 @@ document.querySelector("#open-guide").addEventListener("click", () =>
   searchGuide.showModal());
 for (const button of exampleButtons) {
   button.addEventListener("click", () => {
-    const { poet, ...values } = examples[button.dataset.example];
+    const { poet, form: genre, ...values } = examples[button.dataset.example];
     form.reset();
-    form.elements.poet.value = String(catalog.poets.find(item => item.name === poet)?.id ?? "");
+    const poetId = String(catalog.poets.find(item => item.name === poet)?.id ?? "");
+    const selection = { poets: poetId, forms: genre };
+    for (const { field, panel } of pickers) {
+      for (const input of panel.querySelectorAll("input")) input.checked = input.value === selection[field];
+      panel.open = false;
+    }
     for (const [name, value] of Object.entries(values)) form.elements[name].value = value;
-    const advanced = form.querySelector("details");
+    const advanced = document.querySelector("#advanced");
     advanced.open = [...advanced.querySelectorAll("input")].some(input => input.value);
     updateMode();
+    updatePickers();
     searchGuide.close();
     form.elements.query.focus();
   });
@@ -277,8 +322,10 @@ document.querySelector("#reset-search").addEventListener("click", () => {
   worker = exportWorker = exportSearch = totalState = undefined;
   pageBusy = false;
   form.reset();
-  form.querySelector("details").open = false;
+  document.querySelector("#advanced").open = false;
+  for (const { panel } of pickers) panel.open = false;
   updateMode();
+  updatePickers();
   updateSearchControls();
   exportControls.close();
   exportFormat.selectedIndex = 0;
@@ -305,7 +352,7 @@ exportButton.addEventListener("click", () => {
     exportStatus.textContent = message;
   };
   try {
-    const active = new Worker("./worker.js?v=13", { type: "module" });
+    const active = new Worker("./worker.js?v=14", { type: "module" });
     exportWorker = active;
     active.onmessage = ({ data }) => {
       if (exportWorker !== active) return;
@@ -342,8 +389,8 @@ try {
   const response = await fetch("./data/catalog.json?v=3");
   if (!response.ok) throw new Error(`HTTP ${response.status}`);
   catalog = await response.json();
-  for (const poet of catalog.poets) form.elements.poet.append(new Option(poet.name, poet.id));
-  for (const value of catalog.forms) form.elements.form.append(new Option(labels[value] ?? value, value));
+  addPickerOptions(pickers[0], catalog.poets.map(poet => [poet.id, poet.name]));
+  addPickerOptions(pickers[1], catalog.forms.map(value => [value, labels[value] ?? value]));
   document.querySelector("#count").textContent = `${number.format(catalog.count)} شعر در نمایه`;
   document.querySelector("#submit").disabled = false;
   for (const button of exampleButtons) button.disabled = false;

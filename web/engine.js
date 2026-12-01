@@ -159,12 +159,14 @@ function coupletText(group) {
 export function prepare(input) {
   const tokens = normalize(input.query).split(" ").filter(Boolean);
   const filters = Object.fromEntries(["rhyme", "radif", "body", "metre"].map(key => [key, normalize(input[key])]));
-  return { ...input, ...filters, tokens, suffix: sound(input.suffix) };
+  const forms = input.forms ?? (input.form ? [input.form] : []);
+  return { ...input, ...filters, forms, tokens, suffix: sound(input.suffix) };
 }
 
 export function* findInPoem(poem, filter, includeDetails = true) {
   const [title, url, form, metre, lines] = poem;
-  if ((filter.form && form !== filter.form) || (filter.metre && !normalize(metre).includes(filter.metre))) return;
+  if ((filter.forms.length && !filter.forms.includes(form)) ||
+      (filter.metre && !normalize(metre).includes(filter.metre))) return;
   const { scope, tokens, mode, distance } = filter;
   const partial = filter.wordMatch === "partial";
   const rhyme = filter.rhyme.split(" ").filter(Boolean);

@@ -1,4 +1,4 @@
-import { findInPoem, prepare } from "./engine.js?v=7";
+import { findInPoem, prepare } from "./engine.js?v=8";
 
 async function loadPoems(name, cache) {
   const response = await fetch(new URL(`data/${name}`, self.location.href), {
