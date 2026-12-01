@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { gzipSync } from "node:zlib";
 import { findInPoem, prepare } from "./web/engine.js";
 
 const [first, second, multiword, masnavi, compound, rubai, aaba, masnaviAb, rumi, abdullah, ahli] =
@@ -53,3 +54,41 @@ assert.equal(query(second, { query: "ببین تفاوت", scope: "start-couplet
 assert.equal(query(second, { query: "شراب ناب", scope: "start-line" }).length, 0);
 assert.equal(query(second, { query: "صلا", scope: "start-line" }).length, 0);
 console.log("44 Ganjoor position and query checks passed.");
+
+let startSecond;
+let releaseSecond;
+const secondStarted = new Promise(resolve => { startSecond = resolve; });
+const secondReady = new Promise(resolve => { releaseSecond = resolve; });
+const messages = [];
+globalThis.self = {
+  location: { href: "https://example.test/worker.js" },
+  postMessage: message => messages.push(message),
+};
+globalThis.fetch = async url => {
+  let poems = [second];
+  if (url.pathname.endsWith("/two")) {
+    startSecond();
+    await secondReady;
+    poems = Array.from({ length: 20 }, (_, i) =>
+      [second[0], `/stream-test/${i}`, ...second.slice(2)]);
+  }
+  return new Response(gzipSync(JSON.stringify(poems)));
+};
+await import("./web/worker.js");
+const search = self.onmessage({ data: {
+  type: "search",
+  files: ["one", "two"],
+  filter: { query: "شراب", scope: "text", mode: "phrase" },
+} });
+await secondStarted;
+assert.deepEqual(messages.filter(message => message.type === "result").map(message => message.result.url), [second[1]]);
+assert.ok(!messages.some(message => message.type === "page"));
+releaseSecond();
+await search;
+assert.equal(messages.filter(message => message.type === "result").length, 20);
+assert.deepEqual(messages.at(-1), { type: "page", more: true });
+await self.onmessage({ data: { type: "more" } });
+assert.deepEqual(messages.filter(message => message.type === "result").map(message => message.result.url),
+  [second[1], ...Array.from({ length: 20 }, (_, i) => `/stream-test/${i}`)]);
+assert.deepEqual(messages.at(-1), { type: "page", more: false });
+console.log("Search streams the first result before the next file and preserves pagination.");

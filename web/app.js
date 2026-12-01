@@ -80,7 +80,7 @@ function start() {
   progress.removeAttribute("value");
   let active;
   try {
-    active = new Worker("./worker.js?v=6", { type: "module" });
+    active = new Worker("./worker.js?v=7", { type: "module" });
   } catch {
     worker = undefined;
     progress.hidden = true;
@@ -96,9 +96,10 @@ function start() {
         progress.max = message.total;
         progress.value = message.scanned;
       }
+    } else if (message.type === "result") {
+      render(message.result);
     } else if (message.type === "page") {
       progress.hidden = true;
-      message.page.forEach(render);
       more.hidden = !message.more;
       more.disabled = false;
       status.textContent = output.children.length

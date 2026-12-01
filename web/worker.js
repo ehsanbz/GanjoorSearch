@@ -26,13 +26,13 @@ self.onmessage = async ({ data }) => {
       cursor = results(data.files, prepare(data.filter), (scanned, total) =>
         self.postMessage({ type: "progress", scanned, total }));
     }
-    const page = [];
-    while (page.length < 20) {
+    let count = 0;
+    for (; count < 20; count++) {
       const result = await cursor.next();
       if (result.done) break;
-      page.push(result.value);
+      self.postMessage({ type: "result", result: result.value });
     }
-    self.postMessage({ type: "page", page, more: page.length === 20 });
+    self.postMessage({ type: "page", more: count === 20 });
   } catch {
     self.postMessage({ type: "error" });
   }
