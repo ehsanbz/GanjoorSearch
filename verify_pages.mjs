@@ -212,6 +212,12 @@ for (const neighbour of [...textResult.before, ...textResult.after]) {
 }
 console.log("Excel-compatible export includes all matches and their adjacent verses.");
 const XLSX = await import("./web/sheetjs-0.20.3.mjs");
+self.fonts = { add() {} };
+globalThis.FontFace = class { async load() { return this; } };
+globalThis.OffscreenCanvas = class {
+  getContext() { return { fillRect() {}, fillText() {}, measureText: text => ({ width: text.length * 15 }) }; }
+  async convertToBlob() { return new Blob([new Uint8Array([255, 216, 255, 217])]); }
+};
 for (const format of ["md", "pdf", "xlsx"]) {
   await self.onmessage({ data: { type: "export", files: ["one"], filter, format, poets: { one: "حافظ" } } });
   const result = messages.at(-1);
@@ -223,9 +229,15 @@ for (const format of ["md", "pdf", "xlsx"]) {
     assert.equal(rows.length, 24);
     assert.equal(rows[1][0], "حافظ");
     assert.deepEqual(rows[1].slice(4), [textResult.before.join("\n"), textResult.after.join("\n")]);
+  } else if (format === "pdf") {
+    assert.equal(result.file.type, "application/pdf");
+    const pdf = await result.file.text();
+    assert.ok(pdf.startsWith("%PDF-1.4"));
+    assert.equal(pdf.split("/Subtype /Link").length - 1, 23);
+    assert.ok(/\/Count [2-9]/u.test(pdf));
   } else {
     const document = await result.file.text();
-    assert.equal(document.split("https://ganjoor.net" + second[1]).length - 1, format === "pdf" ? 46 : 23);
+    assert.equal(document.split("https://ganjoor.net" + second[1]).length - 1, 23);
     assert.ok(document.includes("بیت قبل") && document.includes("بیت بعد"));
   }
 }

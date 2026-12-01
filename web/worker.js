@@ -118,11 +118,7 @@ async function exportMatches({ files, filter, poets, format = "csv" }) {
   if (XLSX) addSheet();
   if (format === "csv") parts.push("\uFEFF", csvRow(headers));
   if (format === "md") parts.push("# یافته‌های شعرجو\n\n");
-  if (format === "pdf") parts.push(`<!doctype html><html lang="fa" dir="rtl"><meta charset="utf-8">
-<title>یافته‌های شعرجو</title><style>body{font-family:Tahoma,Arial,sans-serif;line-height:1.6;margin:1.5rem}
-article{break-inside:avoid;border-bottom:1px solid #ccc;padding:.75rem 0}p{white-space:pre-wrap;margin:.35rem 0}
-a{overflow-wrap:anywhere}@media print{button{display:none}}</style>
-<button type="button" onclick="window.print()">چاپ / ذخیره به‌صورت PDF</button><h1>یافته‌های شعرجو</h1>`);
+  const pdf = format === "pdf" ? await (await import("./pdf-export.js")).createPdfExport() : null;
   let rows = [];
   let count = 0;
   function flush() {
@@ -143,9 +139,7 @@ a{overflow-wrap:anywhere}@media print{button{display:none}}</style>
       if (format === "csv") rows.push(csvRow(values));
       else if (format === "md") rows.push(`## ${escapeMarkdown(values[1])}\n\n${values.map((value, i) =>
         `**${headers[i]}**\n\n${escapeMarkdown(value).replaceAll("\n", "  \n")}\n\n`).join("")}`);
-      else if (format === "pdf") rows.push(`<article><h2>${escapeHtml(values[1])}</h2><p>${escapeHtml(values[0])}</p>
-        <a href="${escapeHtml(values[2])}">${escapeHtml(values[2])}</a>${values.slice(3).map((value, i) =>
-          value ? `<p><b>${headers[i + 3]}</b>\n${escapeHtml(value)}</p>` : "").join("")}</article>`);
+      else if (pdf) await pdf.add(values);
       else rows.push(values);
       count++;
       if (rows.length === 1000) flush();
@@ -154,9 +148,9 @@ a{overflow-wrap:anywhere}@media print{button{display:none}}</style>
   }
   if (rows.length) flush();
   if (XLSX) parts.push(XLSX.write(book, { type: "array", bookType: "xlsx", compression: true }));
-  const mime = { csv: "text/csv", md: "text/markdown", pdf: "text/html",
+  const mime = { csv: "text/csv", md: "text/markdown",
     xlsx: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" };
-  self.postMessage({ type: "export-ready", count, file: new Blob(parts, { type: mime[format] + ";charset=utf-8" }) });
+  self.postMessage({ type: "export-ready", count, file: pdf ? await pdf.finish() : new Blob(parts, { type: mime[format] + ";charset=utf-8" }) });
 }
 
 self.onmessage = async ({ data }) => {
