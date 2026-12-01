@@ -26,6 +26,10 @@ assert.equal(query(masnavi, { rhyme: "اشتیاق", suffix: "ـاق", body: "ف
 assert.equal(query(masnavi, { rhyme: "اشتیاق", suffix: "ـاق", body: "وصل" }).length, 0);
 assert.deepEqual(query(compound, { query: "آن", scope: "rhyme" })[0].group.map(line => line.rhyme), ["", "است آن"]);
 assert.equal(query(compound, { query: "آن", scope: "both", mode: "any" }).length, 1);
+assert.equal(query(compound, { query: "ستان", scope: "rhyme" }).length, 1);
+assert.equal(query(compound, { query: "غلام", scope: "rhyme" }).length, 0);
+assert.equal(query(compound, { query: "را", scope: "rhyme" }).length, 0);
+assert.equal(query(compound, { query: "غلام آن", scope: "rhyme", mode: "all" }).length, 0);
 assert.equal(query(compound, { query: "آن", scope: "end" }).length, 0);
 assert.equal(query(compound, { query: "آن", scope: "text" }).length, 1);
 assert.deepEqual(query(compound, { query: "است آن", scope: "rhyme" })[0].hits, [false, true]);
@@ -48,4 +52,4 @@ assert.deepEqual(query(second, { query: "ببین تفاوت", scope: "start-lin
 assert.equal(query(second, { query: "ببین تفاوت", scope: "start-couplet" }).length, 0);
 assert.equal(query(second, { query: "شراب ناب", scope: "start-line" }).length, 0);
 assert.equal(query(second, { query: "صلا", scope: "start-line" }).length, 0);
-console.log("40 Ganjoor position and query checks passed.");
+console.log("44 Ganjoor position and query checks passed.");

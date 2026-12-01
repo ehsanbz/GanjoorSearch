@@ -1,4 +1,4 @@
-import { prepare } from "./engine.js?v=4";
+import { prepare } from "./engine.js?v=5";
 
 const form = document.querySelector("#search");
 const status = document.querySelector("#status");
@@ -76,7 +76,7 @@ function start() {
   output.replaceChildren();
   more.hidden = true;
   status.textContent = "در حال جست‌وجو…";
-  worker = new Worker("./worker.js?v=4", { type: "module" });
+  worker = new Worker("./worker.js?v=5", { type: "module" });
   worker.onmessage = ({ data: message }) => {
     if (message.type === "progress") {
       status.textContent = `در حال بررسی بخش ${number.format(message.scanned + 1)} از ${number.format(message.total)}…`;

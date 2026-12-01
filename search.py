@@ -281,6 +281,16 @@ def search(db, query, scope, mode, poet="", form="", metre="", limit=20, offset=
         match = f"rhyme : ({expression}) OR radif : ({expression})"
     clauses = ["words MATCH ?"]
     params = [match]
+    sort_order = "rank, words.rowid"
+    if scope in {"rhyme", "rhyme-or-radif"} and mode != "near":
+        pieces = [normalized] if mode == "phrase" else tokens
+        partial = operator.join("instr(lines.rhyme_word, ?) > 0" for _ in pieces)
+        params = pieces
+        if scope == "rhyme-or-radif":
+            partial = f"({partial}) OR words.rowid IN (SELECT rowid FROM words WHERE words MATCH ?)"
+            params.append(f"radif : ({expression})")
+        clauses = [f"({partial})"]
+        sort_order = "words.rowid"
     if scope in {"start-couplet", "start-line"}:
         clauses.append("(words.body = ? OR words.body LIKE ?)")
         params.extend([normalized, normalized + " %"])
@@ -307,7 +317,7 @@ def search(db, query, scope, mode, poet="", form="", metre="", limit=20, offset=
                lines.couplet, lines.verse, original, rhyme_word, radif_text
         FROM words JOIN lines ON lines.id = words.rowid JOIN poems ON poems.id = lines.poem
         WHERE {" AND ".join(clauses)}
-        ORDER BY rank, words.rowid LIMIT ? OFFSET ?
+        ORDER BY {sort_order} LIMIT ? OFFSET ?
     """, [*params, limit, offset]).fetchall()
     for row in results:
         result = dict(row)

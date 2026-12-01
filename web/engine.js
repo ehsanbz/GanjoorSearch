@@ -24,6 +24,14 @@ function matches(line, tokens, mode, distance) {
     tokens.every(token => words.slice(index, index + distinct.size + distance).includes(token)));
 }
 
+function matchesRhyme(rhyme, tokens, mode, distance) {
+  if (!rhyme) return false;
+  if (mode === "all") return tokens.every(token => rhyme.includes(token));
+  if (mode === "any") return !tokens.length || tokens.some(token => rhyme.includes(token));
+  if (mode === "near") return matches(rhyme, tokens, mode, distance);
+  return rhyme.includes(tokens.join(" "));
+}
+
 export function prepare(input) {
   const tokens = normalize(input.query).split(" ").filter(Boolean);
   const filters = Object.fromEntries(["rhyme", "radif", "body", "metre"].map(key => [key, normalize(input[key])]));
@@ -43,7 +51,7 @@ export function* findInPoem(poem, filter) {
     const bodyHits = filter.body && group.map(line => matches(line.text, filter.body.split(" "), "phrase"));
     if (bodyHits && !bodyHits.some(Boolean)) continue;
     const hits = group.map((line, index) => {
-      if (filter.rhyme && !matches(line.rhyme ?? "", filter.rhyme.split(" "), "phrase")) return false;
+      if (filter.rhyme && !matchesRhyme(line.rhyme, filter.rhyme.split(" "), "phrase")) return false;
       if (filter.radif && !matches(line.radif ?? "", filter.radif.split(" "), "phrase")) return false;
       if (filter.suffix && (!line.suffix || !sound(line.suffix).endsWith(filter.suffix))) return false;
       const { scope, tokens, mode, distance } = filter;
@@ -54,9 +62,9 @@ export function* findInPoem(poem, filter) {
         const phrase = tokens.join(" ");
         return positions.has(line.position) && (` ${line.text} `.startsWith(` ${phrase} `) || !phrase);
       }
-      if (scope === "rhyme") return Boolean(line.rhyme) && matches(line.rhyme, tokens, mode, distance);
+      if (scope === "rhyme") return matchesRhyme(line.rhyme, tokens, mode, distance);
       if (scope === "radif") return Boolean(line.radif) && matches(line.radif, tokens, mode, distance);
-      if (scope === "both") return (line.rhyme && matches(line.rhyme, tokens, mode, distance)) ||
+      if (scope === "both") return matchesRhyme(line.rhyme, tokens, mode, distance) ||
         (line.radif && matches(line.radif, tokens, mode, distance));
       return matches(line.text, tokens, mode, distance);
     });
