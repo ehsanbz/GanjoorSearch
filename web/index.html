@@ -5,8 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="جست‌وجوی متن، ردیف و قافیه در اشعار گنجور">
   <title>شعرجو | جست‌وجوی گنجور</title>
-  <link rel="stylesheet" href="./style.css?v=4">
-  <script type="module" src="./app.js?v=14"></script>
+  <link rel="stylesheet" href="./style.css?v=5">
+  <script type="module" src="./app.js?v=15"></script>
 </head>
 <body>
   <header class="masthead">
@@ -25,7 +25,7 @@
           <option value="start-line">آغاز مصراع</option><option value="both">ردیف یا قافیه</option>
           <option value="radif">فقط ردیف</option><option value="rhyme">فقط قافیه</option><option value="end">پایان مصراع</option>
         </select></label>
-        <button id="submit" disabled>جست‌وجو</button>
+        <div class="search-actions"><button id="submit" disabled>جست‌وجو</button><button type="button" id="stop-search" hidden>توقف جست‌وجو</button></div>
       </div>
       <div class="filters">
         <label><span>تطبیق واژه</span><select name="wordMatch">
@@ -51,31 +51,37 @@
         <p class="note">ردیف و قافیه استنباطی‌اند. پایان آوایی بر پایهٔ املای قافیه و حروف هم‌آوا تطبیق داده می‌شود.</p>
       </details>
     </form>
-    <details class="search-guide">
-      <summary>راهنمای جست‌وجو و مثال‌ها</summary>
-      <ul>
-        <li><strong>محل و نوع تطبیق.</strong> برای «حی» به‌صورت مستقل، «واژهٔ کامل» را انتخاب کن. «بخشی از واژه» در «حیات» هم آن را پیدا می‌کند. «آغاز بیت» ابتدای مصراع اول را می‌سنجد و «آغاز مصراع» ابتدای هر دو را.</li>
-        <li><strong>فیلتر شاعر، قالب و وزن.</strong> برای جست‌وجو در رباعی‌های خیام، «خیام» و «رباعی» را انتخاب کن. در «شرط‌های ترکیبی و وزن» می‌توانی بخشی از نام وزن، مثل «مفاعیلن»، را وارد کنی.</li>
-        <li><strong>ترکیب شرط‌ها.</strong> واژه یا عبارت اصلی را خالی بگذار. در «شرط‌های ترکیبی و وزن»، قافیه را «آفتاب»، ردیف را «کجا» و متن همان بیت را «چراغ» بگذار. این سه شرط باید در همان بیت برقرار باشند.</li>
-        <li><strong>پایان آوایی قافیه.</strong> در فیلد «پایان آوایی قافیه»، «ـستان» را وارد کن تا هم «مستان» و هم قافیهٔ مرکب «است آن» را پیدا کنی.</li>
-      </ul>
-    </details>
-    <div class="examples" aria-label="نمونه‌های جست‌وجو">
-      <button type="button" class="example" data-example="rhyme" disabled>آفتاب در قافیه</button>
-      <button type="button" class="example" data-example="radif" disabled>کجا در ردیف</button>
-      <button type="button" class="example" data-example="combined" disabled>قافیهٔ «ـاب» با ردیف «کجا»</button>
+    <div class="result-toolbar">
+      <button type="button" id="open-guide">راهنمای جست‌وجو و مثال‌ها</button>
+      <button type="button" id="reset-search">پاک‌کردن و بازنشانی فرم</button>
+      <button type="button" id="open-export" disabled>ذخیره همه یافته ها</button>
     </div>
+    <dialog id="search-guide" aria-labelledby="guide-title">
+      <h2 id="guide-title">راهنمای جست‌وجو و مثال‌ها</h2>
+      <ul>
+        <li><strong>واژهٔ کامل:</strong> «حی» به‌صورت مستقل پیدا می‌شود.</li>
+        <li><strong>بخشی از واژه:</strong> «حی» در «حیات» هم پیدا می‌شود.</li>
+        <li><strong>محل جست‌وجو:</strong> «آغاز بیت» ابتدای مصراع اول و «آغاز مصراع» ابتدای هر دو مصراع را می‌سنجد.</li>
+        <li><strong>شاعر و قالب:</strong> «خیام» و «رباعی» را انتخاب کن تا جست‌وجو به رباعی‌های خیام محدود شود.</li>
+        <li><strong>وزن:</strong> بخشی از نام وزن، مثل «مفاعیلن»، را در شرط‌های ترکیبی وارد کن.</li>
+        <li><strong>ترکیب شرط‌ها:</strong> عبارت اصلی را خالی بگذار و «آفتاب» را در قافیه، «کجا» را در ردیف و «چراغ» را در متن همان بیت وارد کن. هر سه شرط باید در همان بیت برقرار باشند.</li>
+        <li><strong>پایان آوایی:</strong> «ـستان» هم «مستان» و هم قافیهٔ مرکب «است آن» را پیدا می‌کند.</li>
+      </ul>
+      <form method="dialog"><button>بستن</button></form>
+    </dialog>
     <section class="results" aria-label="نتایج">
       <p id="status" role="status">در حال بارگیری فهرست شاعران…</p>
       <p id="result-total"></p>
-      <button type="button" id="stop-search" hidden>توقف جست‌وجو</button>
-      <div id="export-controls" hidden>
+      <dialog id="export-controls" aria-labelledby="export-title">
+        <h2 id="export-title">ذخیره همه یافته ها</h2>
+        <p>خروجی همهٔ یافته‌های جست‌وجو را با همین فیلترها ذخیره می‌کند.</p>
         <label><span>قالب خروجی</span><select id="export-format">
           <option value="xlsx">Excel (.xlsx)</option><option value="csv">CSV (.csv)</option>
           <option value="md">Markdown (.md)</option><option value="pdf">PDF (.pdf)</option>
         </select></label>
-        <button type="button" id="export">خروجی همهٔ یافته‌ها</button>
-      </div>
+        <button type="button" id="export">دانلود</button>
+        <form method="dialog"><button>بستن</button></form>
+      </dialog>
       <p id="export-status" role="status"></p>
       <progress id="search-progress" aria-label="پیشرفت جست‌وجو" hidden></progress>
       <ol id="results"></ol>

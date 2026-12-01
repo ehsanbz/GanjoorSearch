@@ -46,11 +46,24 @@ button { background: var(--accent); color: white; border: 1px solid var(--accent
 details { border-block-start: 1px solid var(--edge); margin-block-start: 1.15rem; padding-block-start: .7rem; }
 summary { color: var(--accent); font-weight: bold; }
 .note { font-size: .875rem; color: var(--subtle); margin-block: .75rem 0; }
-.examples { display: flex; flex-wrap: wrap; gap: .5rem; margin-block: .9rem 1.8rem; }
-.example { color: var(--accent); border-color: var(--edge); background: transparent; padding: .35rem .75rem; min-height: 2.5rem; }
+.search-actions, .result-toolbar { display: flex; align-items: center; flex-wrap: wrap; gap: .55rem; }
+.result-toolbar { margin-block: .9rem; }
+#open-export { margin-inline-start: auto; }
+#open-guide, #reset-search, #stop-search {
+  color: var(--accent); border-color: var(--edge); background: transparent;
+}
+dialog {
+  width: min(36rem, calc(100% - 2rem)); max-height: 85vh; padding: 1.5rem;
+  color: var(--ink); background: var(--paper); border: 1px solid var(--edge); border-radius: 1rem;
+}
+dialog::backdrop { background: #193e3466; }
+dialog h2 { margin-block-start: 0; }
+dialog li { margin-block: .45rem; }
+dialog form { display: inline; border: 0; background: transparent; padding: 0; }
+#export-format { margin-block-end: 1rem; }
 .results { margin-block: 1rem 2rem; }
 #status { color: var(--subtle); }
-#status:empty, #result-total:empty { display: none; }
+#status:empty, #result-total:empty, #export-status:empty { display: none; }
 #result-total { margin-block: .4rem; font-weight: 600; }
 #search-progress {
   display: block;

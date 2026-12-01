@@ -12,11 +12,17 @@ const exportButton = document.querySelector("#export");
 const exportControls = document.querySelector("#export-controls");
 const exportFormat = document.querySelector("#export-format");
 const exportStatus = document.querySelector("#export-status");
-const examples = {
-  rhyme: { query: "آفتاب", scope: "rhyme" },
-  radif: { query: "کجا", scope: "radif" },
-  combined: { suffix: "ـاب", radif: "کجا" },
-};
+const openExport = document.querySelector("#open-export");
+let pageBusy = false;
+
+function updateSearchControls() {
+  const running = Boolean(worker) && (pageBusy || !totalState?.complete);
+  progress.hidden = !running;
+  if (running && !pageBusy) progress.removeAttribute("value");
+  stopSearch.hidden = !running;
+  openExport.disabled = running || !exportSearch || Boolean(exportWorker);
+}
+
 const labels = {
   Ghazal: "غزل", Ghaside: "قصیده", Ghete: "قطعه", Robaee: "رباعی",
   Dobeyti: "دوبیتی", Masnavi: "مثنوی", Generic: "سایر", TarkibBand: "ترکیب‌بند",
@@ -127,7 +133,8 @@ function start() {
   exportWorker = undefined;
   exportSearch = { files, filter, poets: Object.fromEntries(catalog.poets.flatMap(poet =>
     poet.files.map(file => [file, poet.name]))) };
-  exportControls.hidden = true;
+  exportControls.close();
+  openExport.disabled = true;
   exportButton.disabled = false;
   exportStatus.textContent = "";
   worker?.terminate();
@@ -149,9 +156,9 @@ function start() {
     status.textContent = "جست‌وجو اجرا نشد. دوباره امتحان کن.";
     return;
   }
-  progress.hidden = false;
-  stopSearch.hidden = false;
+  pageBusy = true;
   worker = active;
+  updateSearchControls();
   active.onmessage = ({ data: message }) => {
     if (worker !== active) return;
     if (message.type === "progress") {
@@ -162,13 +169,12 @@ function start() {
     } else if (message.type === "total") {
       totalState = message;
       renderTotal();
-      stopSearch.hidden = progress.hidden && message.complete;
+      updateSearchControls();
     } else if (message.type === "result") {
       render(message.result);
-      exportControls.hidden = false;
       renderTotal();
     } else if (message.type === "page") {
-      progress.hidden = true;
+      pageBusy = false;
       message.page?.forEach(render);
       more.hidden = !message.more;
       more.disabled = false;
@@ -177,7 +183,7 @@ function start() {
       if (!totalState && !message.more) {
         totalState = { found: count, complete: true, missing: message.failed };
       }
-      stopSearch.hidden = Boolean(totalState?.complete);
+      updateSearchControls();
       renderTotal();
       if (message.failed) {
         const missing = `${number.format(message.failed)} بخش بارگیری نشد.`;
@@ -218,22 +224,48 @@ stopSearch.addEventListener("click", () => {
     ? `جست‌وجو متوقف شد · ${number.format(count)} بیت نمایش داده شد`
     : "جست‌وجو متوقف شد.";
   if (!totalState?.complete) total.textContent = "شمارش کل متوقف شد.";
+  updateSearchControls();
 });
 more.addEventListener("click", () => {
   more.disabled = true;
   status.textContent = "";
-  progress.hidden = false;
-  stopSearch.hidden = false;
+  pageBusy = true;
+  updateSearchControls();
   worker.postMessage({ type: "more" });
 });
+document.querySelector("#open-guide").addEventListener("click", () =>
+  document.querySelector("#search-guide").showModal());
+document.querySelector("#reset-search").addEventListener("click", () => {
+  worker?.terminate();
+  exportWorker?.terminate();
+  worker = exportWorker = exportSearch = totalState = undefined;
+  pageBusy = false;
+  form.reset();
+  form.querySelector("details").open = false;
+  updateMode();
+  updateSearchControls();
+  exportControls.close();
+  exportFormat.selectedIndex = 0;
+  exportButton.disabled = false;
+  output.replaceChildren();
+  more.hidden = retry.hidden = true;
+  status.textContent = catalog ? "" : status.textContent;
+  total.textContent = exportStatus.textContent = "";
+  form.elements.query.focus();
+});
+openExport.addEventListener("click", () => exportControls.showModal());
 exportButton.addEventListener("click", () => {
+  if (openExport.disabled) return;
+  exportControls.close();
   const format = exportFormat.value;
+  openExport.disabled = true;
   exportButton.disabled = true;
   exportStatus.textContent = "در حال آماده‌سازی همهٔ یافته‌ها…";
   const finish = message => {
     exportWorker?.terminate();
     exportWorker = undefined;
     exportButton.disabled = false;
+    updateSearchControls();
     exportStatus.textContent = message;
   };
   try {
@@ -265,20 +297,10 @@ retry.addEventListener("click", () => {
   retry.hidden = true;
   status.textContent = "";
   progress.removeAttribute("value");
-  progress.hidden = false;
-  stopSearch.hidden = false;
+  pageBusy = true;
+  updateSearchControls();
   worker.postMessage({ type: "retry" });
 });
-for (const button of document.querySelectorAll(".example")) {
-  button.addEventListener("click", () => {
-    form.reset();
-    form.elements.poet.value = String(catalog.poets.find(poet => poet.name === "حافظ")?.id ?? "");
-    for (const [key, value] of Object.entries(examples[button.dataset.example])) form.elements[key].value = value;
-    form.querySelector("details").open = button.dataset.example === "combined";
-    updateMode();
-    start();
-  });
-}
 
 try {
   const response = await fetch("./data/catalog.json?v=3");
@@ -287,7 +309,7 @@ try {
   for (const poet of catalog.poets) form.elements.poet.append(new Option(poet.name, poet.id));
   for (const value of catalog.forms) form.elements.form.append(new Option(labels[value] ?? value, value));
   document.querySelector("#count").textContent = `${number.format(catalog.count)} شعر در نمایه`;
-  for (const button of document.querySelectorAll("#submit, .example")) button.disabled = false;
+  document.querySelector("#submit").disabled = false;
   status.textContent = "";
 } catch {
   status.textContent = "فهرست داده در دسترس نیست.";
