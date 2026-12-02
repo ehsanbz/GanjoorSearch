@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="جست‌وجوی متن، ردیف و قافیه در اشعار گنجور">
   <title>جست‌وجوی پیشرفته در گنجور</title>
-  <link rel="stylesheet" href="./style.css?v=11">
+  <link rel="stylesheet" href="./style.css?v=12">
   <script type="module" src="./app.js?v=18"></script>
 </head>
 <body>
@@ -25,7 +25,6 @@
           <option value="start-line">آغاز مصراع</option><option value="both">ردیف یا قافیه</option>
           <option value="radif">فقط ردیف</option><option value="rhyme">فقط قافیه</option><option value="end">پایان مصراع</option>
         </select></label>
-        <div class="search-actions"><button id="submit" disabled>جست‌وجو</button><button type="button" id="stop-search" disabled>توقف جست‌وجو</button></div>
       </div>
       <div class="filters primary-filters">
         <label><span>تطبیق واژه</span><select name="wordMatch">
@@ -60,6 +59,7 @@
         </div>
         <p class="note">ردیف و قافیه استنباطی‌اند. پایان آوایی بر پایهٔ املای قافیه و حروف هم‌آوا تطبیق داده می‌شود.</p>
       </details>
+      <div class="search-actions"><button id="submit" disabled>جست‌وجو</button><button type="button" id="stop-search" disabled>توقف جست‌وجو</button></div>
     </form>
     <div class="result-toolbar">
       <button type="button" id="open-guide">راهنمای جست‌وجو و مثال‌ها</button>
